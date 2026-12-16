@@ -160,6 +160,58 @@ function motorcycle(color){
   const w=new THREE.Group();w.add(g);return shadowAll(w);
 }
 
+// holownik: ciężarówka z kabiną nad silnikiem, trzy osie, skrzynie, wysięgnik z liną i hakiem, podnośnik kół z tyłu (własny projekt)
+const TOW={len:9.6,front:4.26,wx:[3.15,-1.9,-3.15],wr:.52,pivot:[.9,2.0],ang:.4,blen:5.4};
+function beamBetween(g,a,b,w,h,m){
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
+  const o=new THREE.Mesh(new THREE.BoxGeometry(L,h,w),m);o.position.copy(A).addScaledVector(d,.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),d.normalize());g.add(o);return o;
+}
+function towTruck(){
+  const g=new THREE.Group(),cabM=M(0x23252b,{metalness:.45,roughness:.35}),bodyM=M(0x5b3b29,{metalness:.3,roughness:.6}),
+    darkM=M(0x4a4e54,{metalness:.6,roughness:.4}),accM=M(0x9a2a2a,{metalness:.3,roughness:.4});
+  const bx=(w,h,d,x,y,z,m,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);g.add(o);return o};
+  const cy=(r,h,x,y,z,m,rx=0,rz=0,seg=16)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.position.set(x,y,z);o.rotation.set(rx,0,rz);g.add(o);return o};
+  // rama, zderzak
+  for(const z of [-.45,.45])bx(7.9,.28,.22,-.05,.82,z,mat.black);
+  bx(.26,.36,2.5,4.18,.72,0,darkM);
+  // kabina (profil boczny), szyby, lusterka, pas, światła
+  const cab=new THREE.Mesh(extrude([[2.25,1.05],[2.25,3.3],[3.9,3.32],[4.06,3.12],[4.1,1.05]],2.42,.04),cabM);g.add(cab);
+  for(const z of [-.54,.54])bx(.05,.8,1.0,4.11,2.62,z,mat.glass);
+  for(const z of [-1,1]){bx(1.0,.72,.04,3.45,2.65,z*1.235,mat.glass);bx(.08,.5,.2,4.02,2.62,z*1.48,mat.black);bx(.06,.04,.3,4.0,2.9,z*1.34,mat.black)}
+  bx(1.87,.1,2.54,3.17,2.06,0,accM);
+  bx(.04,1.0,1.06,4.14,1.62,0,mat.chrome);
+  for(let i=0;i<6;i++)bx(.05,.035,1.0,4.165,1.22+i*.16,0,mat.black);
+  for(const z of [-1,1]){bx(.05,.16,.34,4.14,1.3,z*.86,mat.light);bx(.05,.1,.16,4.14,1.52,z*.9,mat.light)}
+  for(const z of [-.8,-.4,0,.4,.8])bx(.07,.06,.12,3.95,3.36,z,mat.light);
+  // kominy wydechowe, zbiorniki paliwa
+  for(const z of [-1,1]){cy(.085,3.1,2.08,2.95,z*1.0,mat.chrome);cy(.1,.12,2.08,4.5,z*1.0,mat.chrome);cy(.3,1.0,2.85,.95,z*1.08,mat.chrome,0,Math.PI/2)}
+  // koła: przód pojedyncze, tył podwójne
+  const tg=[new THREE.CylinderGeometry(TOW.wr,TOW.wr,.36,24),new THREE.CylinderGeometry(TOW.wr,TOW.wr,.56,24)],hg=new THREE.CylinderGeometry(.27,.27,.6,14);
+  TOW.wx.forEach((x,i)=>{for(const z of [-1,1]){const zz=z*(i?1.0:1.07),w=new THREE.Mesh(tg[i?1:0],mat.tire);w.rotation.x=Math.PI/2;w.position.set(x,TOW.wr,zz);g.add(w);
+    const h=new THREE.Mesh(hg,mat.chrome);h.rotation.x=Math.PI/2;h.position.set(x,TOW.wr,zz);h.scale.set(1,i?1:.62,1);g.add(h)}});
+  for(const z of [-1,1]){bx(2.7,.08,.66,-2.52,1.2,z*1.0,mat.black);bx(.03,.55,.58,-3.88,.72,z*1.0,mat.black);bx(.05,.12,.26,-4.13,1.06,z*1.06,mat.rear)}
+  // zabudowa: pokład, skrzynie na narzędzia, rama z belką za kabiną
+  bx(6.0,.2,2.4,-1.1,1.18,0,bodyM);
+  for(const z of [-1,1]){bx(2.5,.9,.55,.65,1.73,z*.93,bodyM);bx(2.3,.05,.02,.65,1.95,z*1.21,mat.black)}
+  for(const z of [-1,1])bx(.14,1.6,.14,1.95,2.08,z*.95,mat.black);
+  bx(.14,.14,2.04,1.95,2.88,0,mat.black);bx(.07,.08,.18,1.98,2.98,-.4,mat.light);bx(.07,.08,.18,1.98,2.98,.4,mat.light);
+  // wysięgnik (dwie sekcje), siłownik, wciągarka, lina, hak
+  const [px,py]=TOW.pivot,ca=Math.cos(TOW.ang),sa=Math.sin(TOW.ang),at=d=>[px-ca*d,py+sa*d,0];
+  beamBetween(g,at(-.15),at(3.6),.36,.38,mat.black);beamBetween(g,at(3.3),at(TOW.blen),.26,.28,darkM);
+  cy(.17,.34,...at(TOW.blen),mat.chrome,Math.PI/2);
+  beamBetween(g,[-.25,1.3,0],at(1.4),.2,.2,mat.black);beamBetween(g,[-.25,1.3,0],at(.9),.1,.1,mat.chrome);
+  cy(.24,.9,.45,1.62,0,mat.black,Math.PI/2);
+  const tip=at(TOW.blen);beamBetween(g,[tip[0],tip[1]-.15,0],[tip[0],1.85,0],.035,.035,mat.black);
+  bx(.22,.3,.16,tip[0],1.72,0,darkM);
+  const hook=new THREE.Mesh(new THREE.TorusGeometry(.12,.035,8,16,Math.PI*1.3),darkM);hook.position.set(tip[0],1.45,0);hook.rotation.z=Math.PI*.85;g.add(hook);
+  // podnośnik kół z tyłu
+  bx(1.35,.18,.24,-4.7,.62,0,mat.black);bx(.22,.16,1.9,-5.38,.62,0,mat.black);
+  for(const z of [-1,1])bx(.5,.1,.12,-5.58,.62,z*.78,darkM);
+  beamBetween(g,[-4.05,1.05,0],[-4.6,.68,0],.16,.16,mat.black);
+  return shadowAll(g);
+}
+
 // ---------- rozmieszczenie celów ----------
 const targets=[];
 let seq=0;
@@ -182,6 +234,9 @@ function spawnWorld(){
  ['pickup',-15,-24,1.3,0x6b6b55],['sedan',14,-26,2.6,0x456b45],['hatch',-4,-30,.4,0xb59a2c],['sedan',2,-45,-.3,0x334455]].forEach(([k,x,z,r,c])=>
   addTarget(car(k,c),x,z,r,{code:'VH',prof:k,kind:{sedan:'SEDAN',pickup:'PICKUP',hatch:'HATCHBACK'}[k],cls:'PASSENGER VEHICLE',model:{sedan:'SALOON 4D',pickup:'PICKUP 2D',hatch:'COMPACT 3D'}[k],
     lines:[`LENGTH ${CAR_PROFILES[k].len.toFixed(1)} M`,`MASS ~${(rnd(1150,2100)|0)} KG`,`ENGINE: OFF`,`DOORS: CLOSED`,`SUITABILITY ${rnd(.4,.95).toFixed(2)}`]}));
+// holownik, trochę dalej od reszty (po prawej, przodem w stronę gracza)
+{const t=addTarget(towTruck(),20,-6,-2.4,{code:'VH',prof:'tow',kind:'TOW TRUCK',cls:'HEAVY VEHICLE',model:'WRECKER 3-AXLE',
+  lines:[`LENGTH ${TOW.len.toFixed(1)} M`,`MASS ~${(rnd(11200,12900)|0)} KG`,`ENGINE: OFF`,`BOOM: STOWED`,`SUITABILITY ${rnd(.6,.98).toFixed(2)}`]});t.hp=12}
 // manekiny
 [[0,-4,0,0],[7,-3,.6,0],[-9,-4,-.4,0],[11,-18,1.2,0],[-7,-20,0,0],[-1,-22,0,1],[8,-36,0,1],[-12,-38,0,1]].forEach(([x,z,r,mv])=>{
   const h=rnd(1.82,1.92);
@@ -543,7 +598,11 @@ function attachBody(t){
   if(!PH)return null;
   const S=[],box=(hx,hy,hz,x,y,z)=>S.push([new CANNON.Box(cv(Math.max(hx,.05),Math.max(hy,.05),Math.max(hz,.05))),x,y,z]),sph=(r,x,y,z)=>S.push([new CANNON.Sphere(r),x,y,z]);
   let mass=1,com=[0,0,0];const c=t.info.code;
-  if(c==='VH'){
+  if(c==='VH'&&t.info.prof==='tow'){
+    if(!t.dead){box(3.1,.45,1.2,-.95,1.05,0);box(.95,1.15,1.21,3.18,2.2,0);box(1.25,.45,1.2,.65,1.73,0);
+      TOW.wx.forEach(x=>[-1,1].forEach(z=>sph(TOW.wr,x,TOW.wr,z*1.0)));mass=30;com=[0,1.1,0]}
+    else{box(3.1,.4,1.15,-.95,.95,0);box(.95,.85,1.15,3.25,1.7,0);(t.wheelsKept||[]).forEach(([x,z])=>sph(.44,x,.44,z));mass=26;com=[0,.95,0]}
+  }else if(c==='VH'){
     const p=CAR_PROFILES[t.info.prof]||CAR_PROFILES.sedan,xs=p.pts.map(q=>q[0]),ys=p.pts.map(q=>q[1]),fr=Math.max(...xs),bk=Math.min(...xs),y0=Math.min(...ys),hw=(p.w-.14)/2;
     const top=Math.max(...ys)-(t.dead?.28:0),roof=p.pts.filter(q=>q[1]>Math.max(...ys)-.05).map(q=>q[0]),r0=Math.min(...roof),r1=Math.max(...roof);
     box((fr-bk)/2,(1.02-y0)/2,hw,(fr+bk)/2,(1.02+y0)/2,0);
@@ -580,7 +639,7 @@ function physSync(){
 }
 function push(t,imp,spin,pt){
   if(PH&&t.info.code!=='HM'){
-    const b=t.body||attachBody(t),m=MASS[t.info.code];b.wakeUp();
+    const b=t.body||attachBody(t),m=MASS[t.info.code]*(t.info.prof==='tow'?.4:1);b.wakeUp();
     if(pt)b.applyImpulse(cv(imp.x*m*b.mass,imp.y*m*b.mass,imp.z*m*b.mass),cv(pt.x,pt.y,pt.z));
     else{b.velocity.x+=imp.x*m;b.velocity.y+=imp.y*m;b.velocity.z+=imp.z*m}
     b.angularVelocity.x+=spin.x*m;b.angularVelocity.y+=spin.y*m;b.angularVelocity.z+=spin.z*m;
@@ -607,7 +666,7 @@ function kill(t,dir,blast,k=0){
   }else{
     const vh=t.info.code==='VH',br=blast||Math.random()<.5;
     (vh?carWreck:bikeWreck)(t,br);if(PH)attachBody(t);
-    push(t,V().set((Math.random()-.5)*3,vh?13:5,(Math.random()-.5)*3),V().set((Math.random()-.5)*(vh?5:9),(Math.random()-.5)*3,(Math.random()-.5)*(vh?5:9)));
+    push(t,V().set((Math.random()-.5)*3,vh?(t.info.prof==='tow'?16:13):5,(Math.random()-.5)*3),V().set((Math.random()-.5)*(vh?5:9),(Math.random()-.5)*3,(Math.random()-.5)*(vh?5:9)));
     boom(t,vh);rebuildAll();
   }
 }
@@ -777,6 +836,7 @@ function finishWreck(t,root){
   shadowAll(root);t.meshes=[];root.traverse(o=>{if(o.isMesh){t.meshes.push(o);o.userData.t=t}});
 }
 function carWreck(t,br){
+  if(t.info.prof==='tow')return towWreck(t,br);
   const g=t.m,p=CAR_PROFILES[t.info.prof]||CAR_PROFILES.sedan;
   while(g.children.length)g.remove(g.children[0]);
   const root=new THREE.Group();g.add(root);
@@ -796,6 +856,31 @@ function carWreck(t,br){
     if(Math.random()<.4)flyOff(t,new THREE.Mesh(new THREE.BoxGeometry(1.2,.05,p.w-.3),FM.char),.1,1.35,0,[0,1,0],6);
   }else{hood.position.set(front-.75,1.2,0);hood.rotation.z=.55+Math.random()*.3;root.add(hood);
     for(const z of [-1,1]){const dr=new THREE.Mesh(new THREE.BoxGeometry(1.0,.55,.05),FM.char);dr.position.set(-.2,.72,z*(p.w/2+.02));if(Math.random()<.5){dr.rotation.y=z*(.5+Math.random()*.6);dr.position.x+=.4}root.add(dr)}}
+  finishWreck(t,root);
+}
+// wrak holownika: kabina opada do przodu, wysięgnik leży albo odlatuje, część kół, drzwi i skrzyń odpada
+function towWreck(t,br){
+  const g=t.m;while(g.children.length)g.remove(g.children[0]);
+  const root=new THREE.Group();g.add(root);const C=FM.char,j=a=>(Math.random()-.5)*a;
+  const add=(geo,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,C);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);root.add(m);return m};
+  for(const z of [-.45,.45])add(new THREE.BoxGeometry(7.9,.26,.2),-.05,.7,z,0,0,j(.04));
+  const cab=new THREE.Group();cab.position.set(4.1,.94,0);cab.rotation.z=-.05-Math.random()*.12;root.add(cab);
+  const cp=[[2.25,1.05],[2.25,3.3-.3-Math.random()*.4],[3.9,3.32-.2-Math.random()*.5],[4.06,3.0],[4.1,1.05]].map(([x,y])=>[x-4.1+j(.08),y-1.0+j(.06)]);
+  const cm=new THREE.Mesh(extrude(cp,2.36,.03),C);cab.add(cm);
+  add(new THREE.BoxGeometry(6.0,.18,2.3),-1.1,1.06,0,j(.04),0,j(.03));
+  for(const z of [-1,1]){if(br&&Math.random()<.5)flyOff(t,new THREE.Mesh(new THREE.BoxGeometry(2.5,.85,.5),C),.65,1.65,z*.93,[0,.5,z],8);
+    else add(new THREE.BoxGeometry(2.5,.7+j(.2),.5),.65,1.55,z*.93,j(.1),0,j(.08))}
+  const [px,py]=TOW.pivot;
+  if(br&&Math.random()<.6)flyOff(t,new THREE.Mesh(new THREE.BoxGeometry(4.2,.34,.34),C),px-1.9,py+.8,0,[-1,.6,j(1)],6);
+  else{const a=-.12-Math.random()*.1;add(new THREE.BoxGeometry(4.6,.34,.34),px-2.3*Math.cos(a),py+2.3*Math.sin(a)-.2,0,0,j(.2),Math.PI+a)}
+  for(const z of [-1,1]){if(br&&Math.random()<.5)flyOff(t,new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,2.6,10),C),2.08,2.6,z,[0,1,z*.4],7);
+    else add(new THREE.CylinderGeometry(.085,.085,2.2+j(.6),10),2.08,2.2,z,j(.4),0,j(.5))}
+  if(br)for(const z of [-1,1])if(Math.random()<.8)flyOff(t,new THREE.Mesh(new THREE.BoxGeometry(1.2,1.1,.05),C),3.3,2.3,z*1.24,[0,.3,z],10);
+  t.wheelsKept=[];const rim=new THREE.TorusGeometry(.38,.06,8,20);
+  TOW.wx.forEach((x,i)=>{for(const z of [-1,1]){const r=Math.random(),zz=z*(i?1.0:1.07);
+    if(br&&r<.35){flyOff(t,new THREE.Mesh(new THREE.CylinderGeometry(TOW.wr,TOW.wr,.4,20).rotateX(Math.PI/2),mat.tire),x,TOW.wr,zz,[x*.2,0,z],8);continue}
+    if(r<.7){t.wheelsKept.push([x,zz]);const w=new THREE.Mesh(rim,C);w.position.set(x,.44,zz);w.rotation.y=j(.4);root.add(w)}}});
+  add(new THREE.BoxGeometry(1.35,.16,.22),-4.7,.5,0,0,0,j(.2));add(new THREE.BoxGeometry(.2,.14,1.8),-5.35,.45,0,j(.3),0,0);
   finishWreck(t,root);
 }
 function bikeWreck(t,br){
@@ -1277,7 +1362,7 @@ function drawGrid(x,y,w,dt,dl){
 }
 // blok zadania pod siatką: przebieg, zadanie, priorytet i liczniki kategorii (na żywo)
 const hexs=n=>Array.from({length:n},()=>'0123456789ABCDEF'[Math.random()*16|0]).join('');
-const CATS=[['AUTO',t=>t.info.code==='VH'&&t.info.prof!=='pickup'],['PKUP',t=>t.info.prof==='pickup'],['MOTO',t=>t.info.code==='MC'],['FIGR',t=>t.info.code==='HM']];
+const CATS=[['AUTO',t=>t.info.code==='VH'&&t.info.prof!=='pickup'&&t.info.prof!=='tow'],['PKUP',t=>t.info.prof==='pickup'],['TRCK',t=>t.info.prof==='tow'],['MOTO',t=>t.info.code==='MC'],['FIGR',t=>t.info.code==='HM']];
 let passN=3000+(Math.random()*900|0),passT=0,prio=hexs(7),catIds=CATS.map(()=>num(5)),taskTxt='',taskShown=0;
 function drawTask(x,y,dt,dl,lh,fs){
   passT+=dt;
@@ -1288,7 +1373,7 @@ function drawTask(x,y,dt,dl,lh,fs){
   const rows=CATS.map(([lab,f],i)=>{const all=targets.filter(t=>!t.dead&&f(t));
     const near=all.reduce((m,t)=>Math.min(m,cam.position.distanceTo(t.m.position)),999);
     return [lab,catIds[i],String(Math.min(99999,Math.round(near*10))).padStart(5,'0'),String(all.filter(inField).length).padStart(2,'0')]});
-  const veh=rows[0][3]|0||rows[1][3]|0||rows[2][3]|0;
+  const veh=rows.slice(0,4).some(r=>r[3]|0);
   const want=veh?'TASK: SELECT VEHICLE':'TASK: SEARCH AREA';
   if(want!==taskTxt){taskTxt=want;taskShown=0}
   taskShown=Math.min(taskTxt.length,taskShown+dt*40);
