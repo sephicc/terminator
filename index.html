@@ -485,9 +485,9 @@ function startSpin(delay){spinT=-delay;spinSnd=0}
 function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}}
 function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+.06;startSpin(0)}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
-// poza obrotu dla u 0..1: kąt broni 0→2π (wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
+// poza obrotu dla u 0..1: kąt broni 0→-2π (lufa najpierw w górę i do siebie; wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
 function spinPose(u){
-  const ph=2*Math.PI*u-Math.sin(2*Math.PI*u),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
+  const ph=-(2*Math.PI*u-Math.sin(2*Math.PI*u)),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
   if(spinParts){spinParts.A.rotation.z=ph+al;spinParts.C.rotation.z=-al}
 }
 function tracer(a,b){
