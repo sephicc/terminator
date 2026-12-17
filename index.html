@@ -1085,7 +1085,8 @@ const rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter
 const mrt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const mBlack=new THREE.MeshBasicMaterial({color:0x000000,fog:false});
 const mWhite=new THREE.MeshBasicMaterial({color:0xff0000,fog:false,blending:THREE.AdditiveBlending});
-const mMarkM=new THREE.MeshBasicMaterial({color:0x00ff00,fog:false,blending:THREE.AdditiveBlending});
+// zaznaczone cele: bez testu głębi, więc obrys widać także przez przeszkody (auta, inne obiekty)
+const mMarkM=new THREE.MeshBasicMaterial({color:0x00ff00,fog:false,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false});
 const pScene=new THREE.Scene(),pCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const pMat=new THREE.ShaderMaterial({
   uniforms:{t:{value:rt.texture},mk:{value:mrt.texture},time:{value:0},res:{value:new THREE.Vector2(1,1)},
