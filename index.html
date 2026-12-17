@@ -1360,8 +1360,8 @@ function update(dt,time){
   const air=jumpY>0||jumpV>0;
   if(air){jumpV-=15*dt;jumpY+=jumpV*dt;if(jumpY<=0){jumpY=0;const v=-jumpV;jumpV=0;landK=Math.min(1,v/5);playStep(true,false);stepIdx=Math.floor(bob/Math.PI)}}
   landK=Math.max(0,landK-dt*4);
-  if(moving){const n=Math.hypot(mx,mz);cam.position.addScaledVector(fwd,mz/n*sp*dt).addScaledVector(right,mx/n*sp*dt);if(!air)bob+=dt*(sp>5?7.5:cr?4.2:5.7);dist+=sp*dt}
-  // krok przy każdym dołku kołysania kamery
+  if(moving){const n=Math.hypot(mx,mz);cam.position.addScaledVector(fwd,mz/n*sp*dt).addScaledVector(right,mx/n*sp*dt);if(!air)bob+=dt*(sp>5?8.5:cr?4.2:5.7);dist+=sp*dt}
+  // krok przy każdym dołku kołysania kamery (bieg 8.5 rad/s = krok co ~0.37 s, wcześniej 7.5 = co 0.42 s)
   {const si=Math.floor(bob/Math.PI);if(moving&&!air&&si!==stepIdx)playStep(sp>5,cr);stepIdx=si}
   cam.position.y=1.75-crouchK*.7+jumpY-Math.sin(Math.PI*landK)*.09+(moving&&!air?Math.sin(bob)*(cr?.03:.045):0);
   // kołysanie broni
