@@ -31,7 +31,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
     <h1>MACHINE EYE</h1>
     <p>Prototype: infrared view and outline target acquisition</p>
     <div class="go">CLICK TO START</div>
-    <div class="keys">WASD move · mouse look · Shift run · Space jump · hold Ctrl crouch (C toggles) · F fullscreen · P pixel-art rifle on/off · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
+    <div class="keys">WASD move · mouse look · Shift run · Space jump · hold Ctrl crouch (C toggles) · F fullscreen · P pixel-art weapons on/off · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
   </div>
 </div>
 <canvas id="gl"></canvas>
@@ -1083,7 +1083,7 @@ function sfx(kind){
 // ---------- post-processing ----------
 const rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const mrt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
-// pixel art dla plazmowego karabinu (P włącza/wyłącza): broń i ręka renderowane w ~PX_ROWS wierszach,
+// pixel art dla broni w ręku: karabin plazmowy i Winchester (P włącza/wyłącza): broń i ręka renderowane w ~PX_ROWS wierszach,
 // powiększone bez wygładzania, z mniejszą liczbą odcieni (dithering Bayera 4x4) i ciemnym konturem 1 piksela
 const PX_ROWS=190;let pixelOn=true;
 const pxRT=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
@@ -1563,7 +1563,7 @@ function loop(){
   update(dt,time);
   drawHUD(dt,time);
   renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rt);renderer.render(scene,cam);
-  if(pixelOn&&weapon==='plasma'){
+  if(pixelOn){
     // broń w niskiej rozdzielczości do osobnego celu z przezroczystym tłem, potem nałożona pikselami na obraz
     renderer.getClearColor(pxCC);const ca=renderer.getClearAlpha();
     renderer.setRenderTarget(pxRT);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(fpScene,fpCam);
