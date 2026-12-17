@@ -1148,7 +1148,7 @@ const rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter
 const mrt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 // pixel art dla broni w ręku: karabin plazmowy i Winchester (P włącza/wyłącza): broń i ręka renderowane w ~PX_ROWS wierszach,
 // powiększone bez wygładzania, z mniejszą liczbą odcieni (dithering Bayera 4x4) i ciemnym konturem 1 piksela
-const PX_ROWS=250;let pixelOn=true;
+const PX_ROWS=250;let pixelOn=false;
 const pxRT=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
 const pxScene=new THREE.Scene(),pxCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const pxMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
