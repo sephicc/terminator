@@ -432,6 +432,16 @@ const gun=new THREE.Group(),gunBody=new THREE.Group();gun.add(gunBody);
       const handG2=new THREE.Group();handG2.add(arm2);handG2.quaternion.copy(handG.quaternion);
       const handW2=new THREE.Group();handW2.add(handG2);handW2.position.set(...HAND_POS_W);handW2.rotation.set(...HAND_ROT_W);
       winSet=new THREE.Group();winSet.add(wfp,handW2);winSet.visible=false;g.add(winSet);
+      // ręka przy przeładowaniu: broń i ręka razem obracają się wokół końca przedramienia (E, „łokieć”, poza kadrem)
+      // i skręcają wokół osi przedramienia E→W (nadgarstek); oś w natywnym modelu ręki biegnie wzdłuż y
+      try{
+        let ymin=1e9;arm2.children.forEach(m=>{const P=m.geometry.attributes.position;for(let i=1;i<P.count*3;i+=3)ymin=Math.min(ymin,P.array[i])});
+        g.updateMatrixWorld(true);const inv=winSet.matrixWorld.clone().invert(),toW=v=>v.applyMatrix4(arm2.matrixWorld).applyMatrix4(inv);
+        const W=toW(new THREE.Vector3(0,.062,-.003)),E=toW(new THREE.Vector3(0,ymin+.004,-.003));
+        const fO=new THREE.Group(),fI=new THREE.Group();fO.position.copy(E);fI.position.copy(E).negate();
+        winSet.remove(wfp,handW2);fI.add(wfp,handW2);fO.add(fI);winSet.add(fO);
+        flick={O:fO,E,W,ax:W.clone().sub(E).normalize()};
+      }catch(e){console.warn('flick',e)}
       try{slotMasks.win=makeMask(win,960,320)}catch(e){console.warn('ikona',e)}
       pickupAttach(win);
     }catch(e){console.warn('winchester',e)}
@@ -480,15 +490,20 @@ const PELLETS=9,SPREAD=.042,tracers=[],trGeo=new THREE.BufferGeometry().setFromP
 let shotT=-9,cycleT=0,leverPlayed=true;
 // obrót (flip cock): SPIN_C środek pętli dźwigni, LEV_H zawias dźwigni (model), start SPIN_AT po strzale, trwa SPIN_D
 const SPIN_C=[.685,.142,.0866],LEV_H=[.597,.306,.0866],SPIN_AT=.12,SPIN_D=.5,LEV_A=.95;
-let spinParts=null,spinT=-9,spinSnd=0;
+let spinParts=null,spinT=-9,spinSnd=0,flick=null;
+// ruch przedramienia w czasie obrotu (u 0..1): FLEX = kąt wokół osi X przez łokieć (+ ręka w górę i do siebie), ROLL = skręt wokół osi przedramienia, YAW = wychylenie na boki (- na zewnątrz, w prawo)
+const FLEX=[[0,0],[.15,.5],[.42,-.3],[.72,.1],[1,0]],ROLL=[[0,0],[.14,.26],[.44,-.42],[.78,.08],[1,0]],YAW=[[0,0],[.18,-.14],[.5,.1],[.8,-.02],[1,0]];
+function kf(K,u){for(let i=1;i<K.length;i++)if(u<=K[i][0]){const a=K[i-1],b=K[i],x=(u-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*x*x*(3-2*x)}return K[K.length-1][1]}
+const fqA=new THREE.Quaternion(),fqB=new THREE.Quaternion(),fqC=new THREE.Quaternion(),fX=new THREE.Vector3(1,0,0),fY=new THREE.Vector3(0,1,0);
 function startSpin(delay){spinT=-delay;spinSnd=0}
-function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}}
+function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity()}
 function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+.06;startSpin(0)}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
 // poza obrotu dla u 0..1: kąt broni 0→-2π (lufa najpierw w górę i do siebie; wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
 function spinPose(u){
   const ph=-(2*Math.PI*u-Math.sin(2*Math.PI*u)),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
   if(spinParts){spinParts.A.rotation.z=ph+al;spinParts.C.rotation.z=-al}
+  if(flick){fqC.setFromAxisAngle(fY,kf(YAW,u));fqA.setFromAxisAngle(fX,kf(FLEX,u));fqB.setFromAxisAngle(flick.ax,kf(ROLL,u));flick.O.quaternion.copy(fqC).multiply(fqA).multiply(fqB)}
 }
 function tracer(a,b){
   const m=new THREE.Line(trGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75,fog:false}));
