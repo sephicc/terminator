@@ -520,7 +520,9 @@ const bolts=[],boltGeo=new THREE.CapsuleGeometry(.06,1.1,4,8),boltMat=new THREE.
 const PELLETS=9,SPREAD=.042,tracers=[],trGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,1)]);
 let shotT=-9,cycleT=0,leverPlayed=true;
 // obrót (flip cock): SPIN_C środek pętli dźwigni, LEV_H zawias dźwigni (model), start SPIN_AT po strzale, trwa SPIN_D
-const SPIN_C=[.685,.142,.0866],LEV_H=[.597,.306,.0866],SPIN_AT=.12,SPIN_D=.5,LEV_A=.95;
+const SPIN_C=[.685,.142,.0866],LEV_H=[.597,.306,.0866],SPIN_AT=.03,SPIN_D=0.680,LEV_A=.95,SPIN_R=[0.1823,0.9054];
+// SPIN_R: okno samego obrotu w fazie u (przed nim dłoń puszcza chwyt i broń zsuwa się na palec, po nim łapanie)
+function spinV(u){return Math.min(1,Math.max(0,(u-SPIN_R[0])/(SPIN_R[1]-SPIN_R[0])))}
 let spinParts=null,spinT=-9,spinSnd=0,flick=null;
 const fqA=new THREE.Quaternion(),fqB=new THREE.Quaternion(),fqC=new THREE.Quaternion(),fX=new THREE.Vector3(1,0,0),fY=new THREE.Vector3(0,1,0);
 // szkielet dłoni: SkinnedMesh na sztywnych częściach (każdy wierzchołek = 1 kość), broń przypięta do kości nadgarstka
@@ -593,7 +595,11 @@ const P_LAG={4:[.35],5:[.3],8:[.15],9:[.15],12:[.35],13:[.3],16:[.35],17:[.3],19
 const HGRP={2:0,3:0,4:0,5:0,6:1,7:1,8:1,9:1,10:2,11:2,12:2,13:2,14:3,15:3,16:3,17:3,18:4,19:4,20:4};
 // oś czasu w fazie obrotu u: [a,b,c,d] = waga rośnie 0→1 na [a,b] i spada 1→0 na [c,d]
 // stag: przesunięcie okien haka i przyjęcia dla palca (wskazujący, środkowy, serdeczny, mały, kciuk) = łapanie od małego
-const H_T={"open":[0,0.031,0.1,0.156],"hook":[0.069,0.116,0.58,0.678],"recv":[0.58,0.688,0.863,0.938],"slide":[0.047,0.076,0.805,0.82],"stag":[0.033,0.015,-0.021,-0.028,0.02],"sqz":[0.88,0.98,0.7]};
+// v0.28: przejścia rozciągnięte (min. ~70 ms), żeby palce nie przeskakiwały do nowej pozy w 1–2 klatki;
+// jo/jg: przesunięcie czasu dla typu stawu (abd, mcp, pip, dip) przy puszczaniu chwytu (open) i ponownym zaciskaniu (recv -> chwyt)
+// bo: dodatkowe przesunięcia dla stawów serdecznego i małego [puszczanie, wejście w hak, zaciskanie] (omijają dźwignię)
+const H_T={"open":[0,0.1595,0.2345,0.4198],"hook":[0.1915,0.3355,0.5088,0.6496],"recv":[0.5012,0.6697,0.7317,0.902],"slide":[0.1505,0.2715,0.719,0.839],"stag":[0.043,0.0382,-0.0019,0.0297,-0.024],"jo":[0.0573,-0.0064,0.0593,0.0385],"jg":[0.0411,0.0638,0.0196,0.0415],"bo":{"11":[0.0,-0.0003,0.0],"12":[0.0,0.0,-0.0001],"13":[0.0,0.0025,-0.0001],"15":[0.0476,0.0,-0.0482],"16":[0.0,0.0,-0.0016],"17":[0.0,0.0,-0.0523]},"sqz":[0.8977,1,0.7]};
+const HJT={2:0,3:1,4:2,5:3,6:0,7:1,8:2,9:3,10:0,11:1,12:2,13:3,14:0,15:1,16:2,17:3,18:1,19:2,20:3},HBO0=[0,0,0];
 const KICK_A=.2,KICK_S=.8,LAG_K=420,LAG_C=26,LAG_G=.01;
 
 const _hq=new THREE.Quaternion(),_lv=[0,1,2,3].map(()=>new THREE.Vector3()),_lq=new THREE.Quaternion();
@@ -616,15 +622,19 @@ function shotTrig(){return shotT<0?0:shotT<.03?shotT/.03:Math.max(0,1-(shotT-.03
 function shotEnv(){return shotT<0||shotT>.6?0:shotT<.012?shotT/.012:Math.exp(-(shotT-.012)/.045)}
 // waga rośnie 0→1 na [a,b] i spada 1→0 na [c,d]
 function hEnv(u,W,o=0){return sstep(W[0]+o,W[1]+o,u)*(1-sstep(W[2]+o,W[3]+o,u))}
+// jak hEnv, ale osobne przesunięcie narastania (oa) i opadania (ob)
+function hEnv2(u,W,oa,ob){return sstep(W[0]+oa,W[1]+oa,u)*(1-sstep(W[2]+ob,W[3]+ob,u))}
+function hAddB(P,b,w){const v=P[b];if(!w||!v)return;const a=handR.acc[b];for(let k=0;k<v.length;k++)a[k]+=w*v[k]}
 // poza dłoni: u faza obrotu (-1 = bez obrotu), tr spust, kick odrzut nadgarstka, sq zaciśnięcie
 // kolejność w obrocie: palce się otwierają, broń zsuwa się na palec środkowy (hak), obraca się, dłoń otwiera się na przyjęcie kolby,
 // broń wsuwa się z powrotem, palce zaciskają się od małego do wskazującego (na spust), krótki ścisk
 function handPose(u,tr,kick=0,sq=0){
   if(!handR)return;
-  handR.lag.w=(u<0?0:kf(WR,u))+kick;
+  handR.lag.w=(u<0?0:kf(WR,spinV(u)))+kick;
   handR.B[1].quaternion.setFromAxisAngle(handR.axW,-handR.lag.w).multiply(handR.qW0);
   if(u>=0){const T=H_T;
-    for(let g=0;g<5;g++){const o=T.stag[g];hAdd(P_OPEN,hEnv(u,T.open),g);hAdd(P_HOOK,hEnv(u,T.hook,o),g);hAdd(P_RECV,hEnv(u,T.recv,o),g)}
+    for(let b=2;b<=20;b++){const o=T.stag[HGRP[b]],j=HJT[b],bo=T.bo[b]||HBO0;
+      hAddB(P_OPEN,b,hEnv2(u,T.open,T.jo[j]+bo[0],0));hAddB(P_HOOK,b,hEnv2(u,T.hook,o+bo[1],o));hAddB(P_RECV,b,hEnv2(u,T.recv,o,o+T.jg[j]+bo[2]))}
     if(u>T.sqz[0])sq+=Math.sin(Math.PI*Math.min(1,(u-T.sqz[0])/(T.sqz[1]-T.sqz[0])))*T.sqz[2]}
   hAdd(P_TRIG,tr);hAdd(P_SQZ,sq);hAdd(P_LAG,handR.lag.x);
   hApply();
@@ -640,11 +650,11 @@ function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
 // poza obrotu dla u 0..1: kąt broni 0→-2π (lufa najpierw w górę i do siebie; wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
 function spinPose(u){
-  const ph=-(2*Math.PI*u-Math.sin(2*Math.PI*u)),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
+  const v=spinV(u),ph=-(2*Math.PI*v-Math.sin(2*Math.PI*v)),op=sstep(.04,.2,v)*(1-sstep(.6,.72,v)),al=-LEV_A*op;
   if(spinParts){const s=hEnv(u,H_T.slide);
     // broń zsuwa się z dłoni na palec środkowy (HOOK_D) i obraca na nim (oś lekko pochylona HOOK_T)
     spinParts.A.position.set(CL[0]+HOOK_D[0]*s,CL[1]+HOOK_D[1]*s,CL[2]+HOOK_D[2]*s);spinParts.A.rotation.set(HOOK_T[0]*s,HOOK_T[1]*s,ph+al);spinParts.C.rotation.z=-al}
-  if(flick){fqC.setFromAxisAngle(fY,kf(YAW,u));fqA.setFromAxisAngle(fX,kf(FLEX,u));fqB.setFromAxisAngle(flick.ax,kf(ROLL,u));flick.O.quaternion.copy(fqC).multiply(fqA).multiply(fqB)}
+  if(flick){fqC.setFromAxisAngle(fY,kf(YAW,v));fqA.setFromAxisAngle(fX,kf(FLEX,v));fqB.setFromAxisAngle(flick.ax,kf(ROLL,v));flick.O.quaternion.copy(fqC).multiply(fqA).multiply(fqB)}
   handPose(spinT<=0?-1:u,shotTrig(),shotEnv()*KICK_A,shotEnv()*KICK_S);
 }
 function tracer(a,b){
@@ -1169,7 +1179,7 @@ function playShotgun(){
 // losowane bez powtórzeń pod rząd; każde dzielone na otwarcie i zamknięcie dźwigni i zgrane z obrotem:
 // uderzenie otwarcia przy pełnym otwarciu dźwigni (RL_OPEN s od startu obrotu), uderzenie zamknięcia przy zatrzaśnięciu (RL_SHUT)
 // [otwarcie od, do, uderzenie, zamknięcie od, do, uderzenie] w s od początku nagrania
-const RL=[[0,.3,.11,.4,.74,.49],[0,.285,.13,.29,.54,.35],[0,.245,.14,.25,.49,.31]],RL_OPEN=.1,RL_SHUT=.36;
+const RL=[[0,.3,.11,.4,.74,.49],[0,.285,.13,.29,.54,.35],[0,.245,.14,.25,.49,.31]],RL_OPEN=(SPIN_R[0]+.2*(SPIN_R[1]-SPIN_R[0]))*SPIN_D,RL_SHUT=(SPIN_R[0]+.72*(SPIN_R[1]-SPIN_R[0]))*SPIN_D;
 let rlBag=[],rlLast=-1,rlV=0;
 function pickReload(){if(!rlBag.length){rlBag=RL.map((_,i)=>i).sort(()=>Math.random()-.5);if(rlBag[0]===rlLast)rlBag.push(rlBag.shift())}rlV=rlLast=rlBag.shift()}
 // moment (czas obrotu spinT), w którym trzeba zacząć część, żeby uderzenie wypadło we właściwej chwili animacji
