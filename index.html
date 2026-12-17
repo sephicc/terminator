@@ -1524,25 +1524,30 @@ function cycleScope(dir){
   const i=hs.findIndex(h=>h.t===scopeSel);
   scopeSel=hs[i<0?0:(i+dir+hs.length)%hs.length].t;
 }
-let scX=null,scY=null,scVX=0,scVY=0,scT=0,wnT=0,wnX=0,wnY=0;
-// bez celu skaner szuka: kółko spokojnie przechodzi między losowymi punktami wokół środka (sprężyna, płynny start i hamowanie),
-// zatrzymuje się na chwilę jak przy próbie namierzenia i lekko drży; WN_R zasięg (część krótszego boku ekranu)
-const WN_R=.12,WN_W=6.5;
+let scX=null,scY=null,scVX=0,scVY=0,scT=0,wnT=0,wnX=0,wnY=0,wnW=6.5;
+// bez celu skaner szuka: kółko przechodzi między losowymi punktami blisko środka (sprężyna, płynny start i hamowanie),
+// zwykle spokojnie, ale co jakiś czas szybko doskakuje (WN_FAST); każdy nowy punkt jest przyciągany do środka (WN_PULL),
+// więc kółko nie ucieka na boki; zatrzymuje się na chwilę i lekko drży. WN_R zasięg (część krótszego boku ekranu)
+const WN_R=.07,WN_RY=.8,WN_PULL=.55,WN_SLOW=6.5,WN_FASTW=17,WN_FAST=.35;
 function drawScope(dt,W,H){
   if(!rmb){scX=null;pMat.uniforms.scp.value.z=0;return}
   const S=Math.min(W,H),dd=Math.min(dt,.05);let x,y;
-  if(scX===null){scX=W/2;scY=H/2;scVX=scVY=0;wnX=wnY=0;wnT=.35}
+  if(scX===null){scX=W/2;scY=H/2;scVX=scVY=0;wnX=wnY=0;wnT=.35;wnW=WN_SLOW}
   if(aimed){
     tmp.copy(aimed.m.position);tmp.y+=1.25;tmp.project(cam);const tx=(tmp.x*.5+.5)*W,ty=(-tmp.y*.5+.5)*H;
     const k=Math.min(1,dt*10);scX+=(tx-scX)*k;scY+=(ty-scY)*k;scVX=scVY=0;
-    // po zgubieniu celu szukanie rusza z miejsca, w którym kółko było
-    wnX=Math.max(-WN_R,Math.min(WN_R,(scX-W/2)/S));wnY=Math.max(-WN_R*.75,Math.min(WN_R*.75,(scY-H/2)/S));wnT=.45;x=scX;y=scY;
+    // po zgubieniu celu szukanie rusza z miejsca, w którym kółko było (i wraca do środka)
+    wnX=Math.max(-WN_R,Math.min(WN_R,(scX-W/2)/S));wnY=Math.max(-WN_R*WN_RY,Math.min(WN_R*WN_RY,(scY-H/2)/S));wnT=.45;wnW=WN_SLOW;x=scX;y=scY;
   }else{
     scT+=dd;wnT-=dd;
-    if(wnT<=0){const a=Math.random()*Math.PI*2,d=.025+Math.random()*.055;let nx=wnX+Math.cos(a)*d,ny=wnY+Math.sin(a)*d*.75;
-      const m=Math.hypot(nx/WN_R,ny/(WN_R*.75));if(m>1){nx/=m;ny/=m}wnX=nx;wnY=ny;wnT=.55+Math.random()*.75}
-    const ax=WN_W*WN_W*(W/2+wnX*S-scX)-2*WN_W*scVX,ay=WN_W*WN_W*(H/2+wnY*S-scY)-2*WN_W*scVY;
-    scVX+=ax*dd;scVY+=ay*dd;scX+=scVX*dd;scY+=scVY*dd;
+    if(wnT<=0){const fast=Math.random()<WN_FAST,a=Math.random()*Math.PI*2,d=fast?.035+Math.random()*.035:.012+Math.random()*.028;
+      let nx=wnX*WN_PULL+Math.cos(a)*d,ny=wnY*WN_PULL+Math.sin(a)*d*WN_RY;
+      const m=Math.hypot(nx/WN_R,ny/(WN_R*WN_RY));if(m>1){nx/=m;ny/=m}
+      wnX=nx;wnY=ny;wnW=fast?WN_FASTW:WN_SLOW;wnT=fast?.25+Math.random()*.45:.5+Math.random()*.7}
+    // sprężyna krytycznie tłumiona, liczona w krótkich krokach (stabilna także przy szybkim doskoku)
+    const n=Math.ceil(dd*120),h=dd/n;
+    for(let i=0;i<n;i++){const ax=wnW*wnW*(W/2+wnX*S-scX)-2*wnW*scVX,ay=wnW*wnW*(H/2+wnY*S-scY)-2*wnW*scVY;
+      scVX+=ax*h;scVY+=ay*h;scX+=scVX*h;scY+=scVY*h}
     x=scX+(Math.sin(scT*7.3)+.6*Math.sin(scT*11.9+1.3))*S*.0016;y=scY+(Math.sin(scT*8.1+.7)+.6*Math.sin(scT*13.1))*S*.0016;
   }
   const r=S*.084,ri=r*.55;
