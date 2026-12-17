@@ -1140,7 +1140,7 @@ function playShot(){
   }
   try{const el=new Audio('strzaly.mp3');el.volume=.9;el.addEventListener('loadedmetadata',()=>{el.currentTime=a;el.play().catch(()=>{});setTimeout(()=>el.pause(),dur*1000)},{once:true});return true}catch(e){return false}
 }
-// kroki: 8 odgłosów od Jacka sklejonych w kroki.mp3 (co 1 s), losowo bez powtórzeń pod rząd
+// kroki: 8 odgłosów od Jacka (T800StepsLite01-08, kroki-zrodlo/lite) sklejonych w kroki.mp3 (co 1 s), losowo bez powtórzeń pod rząd
 const STEPS=[0,1,2,3,4,5,6,7].map(i=>[i,i+.6]);
 let stepBuf=null,stepBag=[],lastStep=-1;
 async function loadSteps(){
