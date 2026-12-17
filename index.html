@@ -300,6 +300,9 @@ const HAND_POS=[0.0314,0.015,0.127],HAND_ROT=[-0.0198,0.1364,-0.1221];
 // Winchester 1887 (model: FamousUnityHubSoldier, Sketchfab): skala, pochylenie, przesunięcie w układzie broni; osobna poza dłoni
 const WIN_S=.37,WIN_P=.08,WIN_OFF=[0,-.0256,-.1483],WIN_TIP=[0,.2082,-.5138];
 const HAND_POS_W=[0.0184,0.118,0.1095],HAND_ROT_W=[0.1786,0.1415,-0.3754];
+// kości dłoni trzymającej Winchestera (natywny układ ręki, poza chwytu): [x,y,z, oś x,y,z, rodzic]
+// 0 przedramię, 1 nadgarstek, 2..13 palce (wskazujący, środkowy, serdeczny, mały; po 3 stawy), 14 kciuk
+const HB=[[0,0,0,0,0,0,-1],[0,0.062,-0.003,0,0,0,0],[-0.00505,0.0814,-0.00939,0.27314,0.93318,-0.23361,1],[-0.01337,0.08348,-0.01081,0.27314,0.93318,-0.23361,2],[-0.01621,0.08572,-0.00516,0.27314,0.93318,-0.23361,3],[-0.00958,0.07752,-0.00946,0.74217,0.67022,0,1],[-0.01532,0.08388,-0.00623,0.74217,0.67022,0,5],[-0.01431,0.08276,0.00171,0.74217,0.67022,0,6],[-0.0143,0.07326,-0.00946,0.74217,0.67022,0,1],[-0.0197,0.07924,-0.00622,0.74217,0.67022,0,8],[-0.01844,0.07784,-0.00025,0.74217,0.67022,0,9],[-0.01816,0.06977,-0.00946,0.74217,0.67022,0,1],[-0.02307,0.07521,-0.00931,0.74217,0.67022,0,11],[-0.02448,0.07677,-0.00476,0.74217,0.67022,0,12],[0.00247,0.07194,-0.00012,0.50668,-0.85968,0.06503,1]],HB_N=[475,65532,15855],HB_RLE='ASoAACoAAVcBADAAAUcCAJIAASwADtAAAaQABl8BBTAAAV4BBeEAAUUBBbYBC8gABHMBA4oBBtMAB3ABAsgAA7EAAjAAAT8BAjsAAUAAAgwAAfYAAlMAAVEAAkoAA2gAAhMBAbsACQkCCHgBCl8AAaMACl8AAYUACj0BAcoACKQBAWcAC6oAAcAAC0QAAesADKcAC0cAAYkADFIACxwADKkBC80ADJgACxoAAY4BDuADAI4BAY0AAOoPAWUJDt4RAVwJBmwABTAABhwBATAABeMDAYQDBdcMAd4CBbAACIIBBagBBjgDBdUIC1gABJwECHcBBEYAA4YEBkYAB5AACEUEAQ8CC/IAAU4CC0wKAR8BDKgAC0gCAUMADH0AC40ADK0AC3kBATAADG8ACzAADLMDC/IADJUEC/wBDDAAC4wGDqUFAD4AAQYAABwBASoABSoABioAASoABT8AAQYABWkACCoABRUABioABD8ACCoAA1QAAaAACyoADCoACz8ADCoACyoAASoACyoADCoAARcADhEAAlgAASoADuUAAQkADioAAZICDCoACz8ADD8ACq8ACCoAASoACDIAClIACF8BCaMACIYAAdEAAkEAAyoAAkgABRUAAZIAAjwBAZ4AAl4AARUAAj8AAxAABxUABhUAB6oADmoDAQADDkgAAvcADk0AASEBDjAAAasBC1ADCBcFAacBCtQEAUYACjQAAZ8ACE4AATAACEUACmQACOUPCQIFCHAAAbsBAu8BA38AAt4BBYABAlMJAQ8CAjQAAQoAAqAABQYAAqIKATUDAhYCATAAAjAAA20AAnwABzcABjAAB8sD';
 let weapon='plasma',plasmaSet=null,winSet=null;
 function woodTex(){let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
@@ -435,13 +438,14 @@ const gun=new THREE.Group(),gunBody=new THREE.Group();gun.add(gunBody);
       // ręka przy przeładowaniu: broń i ręka razem obracają się wokół końca przedramienia (E, „łokieć”, poza kadrem)
       // i skręcają wokół osi przedramienia E→W (nadgarstek); oś w natywnym modelu ręki biegnie wzdłuż y
       try{
-        let ymin=1e9;arm2.children.forEach(m=>{const P=m.geometry.attributes.position;for(let i=1;i<P.count*3;i+=3)ymin=Math.min(ymin,P.array[i])});
+        let ymin=1e9;arm2.children.filter(m=>m.isMesh).forEach(m=>{const P=m.geometry.attributes.position;for(let i=1;i<P.count*3;i+=3)ymin=Math.min(ymin,P.array[i])});
         g.updateMatrixWorld(true);const inv=winSet.matrixWorld.clone().invert(),toW=v=>v.applyMatrix4(arm2.matrixWorld).applyMatrix4(inv);
         const W=toW(new THREE.Vector3(0,.062,-.003)),E=toW(new THREE.Vector3(0,ymin+.004,-.003));
         const fO=new THREE.Group(),fI=new THREE.Group();fO.position.copy(E);fI.position.copy(E).negate();
         winSet.remove(wfp,handW2);fI.add(wfp,handW2);fO.add(fI);winSet.add(fO);
         flick={O:fO,E,W,ax:W.clone().sub(E).normalize()};
       }catch(e){console.warn('flick',e)}
+      try{handR=rigHand(arm2,wfp)}catch(e){console.warn('rig dłoni',e);handR=null}
       try{slotMasks.win=makeMask(win,960,320)}catch(e){console.warn('ikona',e)}
       pickupAttach(win);
     }catch(e){console.warn('winchester',e)}
@@ -491,12 +495,55 @@ let shotT=-9,cycleT=0,leverPlayed=true;
 // obrót (flip cock): SPIN_C środek pętli dźwigni, LEV_H zawias dźwigni (model), start SPIN_AT po strzale, trwa SPIN_D
 const SPIN_C=[.685,.142,.0866],LEV_H=[.597,.306,.0866],SPIN_AT=.12,SPIN_D=.5,LEV_A=.95;
 let spinParts=null,spinT=-9,spinSnd=0,flick=null;
-// ruch przedramienia w czasie obrotu (u 0..1): FLEX = kąt wokół osi X przez łokieć (+ ręka w górę i do siebie), ROLL = skręt wokół osi przedramienia, YAW = wychylenie na boki (- na zewnątrz, w prawo)
-const FLEX=[[0,0],[.15,.5],[.42,-.3],[.72,.1],[1,0]],ROLL=[[0,0],[.14,.26],[.44,-.42],[.78,.08],[1,0]],YAW=[[0,0],[.18,-.14],[.5,.1],[.8,-.02],[1,0]];
-function kf(K,u){for(let i=1;i<K.length;i++)if(u<=K[i][0]){const a=K[i-1],b=K[i],x=(u-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*x*x*(3-2*x)}return K[K.length-1][1]}
 const fqA=new THREE.Quaternion(),fqB=new THREE.Quaternion(),fqC=new THREE.Quaternion(),fX=new THREE.Vector3(1,0,0),fY=new THREE.Vector3(0,1,0);
+// szkielet dłoni: SkinnedMesh na sztywnych częściach (każdy wierzchołek = 1 kość), broń przypięta do kości nadgarstka
+let handR=null;
+function rigHand(arm2,wfp){
+  const rl=atob(HB_RLE),bi=new Uint8Array(HB_N.reduce((a,b)=>a+b,0));let o=0;
+  for(let i=0;i<rl.length;i+=3){const v=rl.charCodeAt(i),c=rl.charCodeAt(i+1)|rl.charCodeAt(i+2)<<8;bi.fill(v,o,o+c);o+=c}
+  const ms=arm2.children.filter(m=>m.isMesh);
+  if(o!==bi.length||ms.length!==HB_N.length||ms.some((m,i)=>m.geometry.attributes.position.count!==HB_N[i]))throw new Error('siatka ręki nie pasuje do kości');
+  const B=HB.map(()=>new THREE.Bone());
+  HB.forEach((b,i)=>{const pp=b[6]>=0?HB[b[6]]:[0,0,0];B[i].position.set(b[0]-pp[0],b[1]-pp[1],b[2]-pp[2]);if(b[6]>=0)B[b[6]].add(B[i])});
+  arm2.add(B[0]);fpScene.updateMatrixWorld(true);
+  const sk=new THREE.Skeleton(B);o=0;
+  ms.forEach(m=>{const n=HB_N[ms.indexOf(m)],si=new Uint16Array(n*4),sw=new Float32Array(n*4);
+    for(let i=0;i<n;i++){si[i*4]=bi[o+i];sw[i*4]=1}o+=n;
+    m.geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));m.geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+    const s=new THREE.SkinnedMesh(m.geometry,m.material.clone());s.frustumCulled=false;s.renderOrder=m.renderOrder;
+    s.layers.mask=m.layers.mask;arm2.remove(m);arm2.add(s);s.updateMatrixWorld(true);s.bind(sk)});
+  // oś obrotu broni (z modelu) w układzie ręki: nadgarstek odchyla się w tej samej płaszczyźnie, w której kręci się broń
+  const axW=new THREE.Vector3(0,0,1).transformDirection(spinParts?spinParts.A.matrixWorld:wfp.matrixWorld).transformDirection(arm2.matrixWorld.clone().invert());
+  B[1].attach(wfp);
+  return {B,axW,ax:HB.map(b=>new THREE.Vector3(b[3],b[4],b[5]))};
+}
+// krzywe ruchu w czasie obrotu (u 0..1, klatki [u,wartość], interpolacja Catmull-Rom = płynnie przez klatki):
+// FLEX łokieć (+ ręka w górę/do siebie), WR nadgarstek w płaszczyźnie obrotu (+ w tę samą stronę co lufa w górę),
+// ROLL skręt przedramienia, YAW wychylenie (- na zewnątrz), FING rozluźnienie palców (1 = luźno, - = zaciśnięcie), THB kciuk
+const FLEX=[[0,0],[.07,-.1],[.2,.36],[.4,.12],[.52,.02],[.66,.12],[.8,-.05],[.92,.012],[1,0]],
+  WR=[[0,0],[.07,-.22],[.24,.4],[.5,-.1],[.7,.22],[.84,-.06],[1,0]],
+  ROLL=[[0,0],[.18,.18],[.46,-.22],[.78,.05],[1,0]],
+  YAW=[[0,0],[.16,-.08],[.42,.2],[.62,.06],[.82,-.02],[1,0]],
+  FING=[[0,0],[.12,0],[.28,1],[.56,.9],[.7,-.35],[.86,.05],[1,0]],
+  THB=[[0,0],[.14,0],[.3,1],[.6,.8],[.72,-.2],[.88,0],[1,0]];
+// rozluźnienie na staw (rad, ujemne = prostowanie) dla palców: wskazujący (na spuście) mniej
+const FOPEN=[[-.1,-.14,-.08],[-.2,-.26,-.14],[-.22,-.28,-.12],[-.24,-.3,-.1]],TOPEN=-.28,TRIG=[.16,.22,.12];
+function kf(K,u){
+  const n=K.length;if(u<=K[0][0])return K[0][1];if(u>=K[n-1][0])return K[n-1][1];
+  let i=1;while(u>K[i][0])i++;
+  const a=K[i-1],b=K[i],h=b[0]-a[0],x=(u-a[0])/h,x2=x*x,x3=x2*x;
+  const m=j=>(j<=0||j>=n-1)?0:(K[j+1][1]-K[j-1][1])/(K[j+1][0]-K[j-1][0])*h;
+  return (2*x3-3*x2+1)*a[1]+(x3-2*x2+x)*m(i-1)+(-2*x3+3*x2)*b[1]+(x3-x2)*m(i);
+}
+// poza dłoni: u = faza obrotu (lub -1 bez obrotu), tr = nacisk na spust 0..1
+function handPose(u,tr){
+  if(!handR)return;const B=handR.B,f=u<0?0:kf(FING,u),th=u<0?0:kf(THB,u),w=u<0?0:kf(WR,u);
+  B[1].quaternion.setFromAxisAngle(handR.axW,-w);
+  for(let k=0;k<4;k++)for(let j=0;j<3;j++){const i=2+k*3+j;B[i].quaternion.setFromAxisAngle(handR.ax[i],FOPEN[k][j]*f+(k===0?TRIG[j]*tr:0))}
+  B[14].quaternion.setFromAxisAngle(handR.ax[14],TOPEN*th);
+}
 function startSpin(delay){spinT=-delay;spinSnd=0}
-function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity()}
+function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity();handPose(-1,0)}
 function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+.06;startSpin(0)}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
 // poza obrotu dla u 0..1: kąt broni 0→-2π (lufa najpierw w górę i do siebie; wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
@@ -504,6 +551,7 @@ function spinPose(u){
   const ph=-(2*Math.PI*u-Math.sin(2*Math.PI*u)),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
   if(spinParts){spinParts.A.rotation.z=ph+al;spinParts.C.rotation.z=-al}
   if(flick){fqC.setFromAxisAngle(fY,kf(YAW,u));fqA.setFromAxisAngle(fX,kf(FLEX,u));fqB.setFromAxisAngle(flick.ax,kf(ROLL,u));flick.O.quaternion.copy(fqC).multiply(fqA).multiply(fqB)}
+  handPose(u,0);
 }
 function tracer(a,b){
   const m=new THREE.Line(trGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75,fog:false}));
@@ -1312,7 +1360,7 @@ function update(dt,time){
   let cyc=0;
   if(spinT>-9){
     if(weapon!=='win')stopSpin();
-    else{spinT+=dt;const u=Math.min(1,Math.max(0,spinT/SPIN_D));spinPose(u);
+    else{spinT+=dt;const u=Math.min(1,Math.max(0,spinT/SPIN_D));spinPose(u);if(spinT<=0&&handR)handPose(-1,shotT<.03?shotT/.03:Math.max(0,1-(shotT-.03)/.09));
       if(spinT>0)cyc=Math.sin(Math.PI*u);
       if(spinSnd<1&&u>=.06){spinSnd=1;playLeverPart(true)}
       if(spinSnd<2&&u>=.7){spinSnd=2;playLeverPart(false)}
