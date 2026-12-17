@@ -588,12 +588,20 @@ function fire(){
 let aliveMeshes=allMeshes.slice(),kills=0,shake=0;
 const rebuildAlive=()=>{aliveMeshes=targets.filter(t=>!t.dead).flatMap(t=>t.meshes)};
 const fx=[],decals=[],burners=[];
+// pula świateł wybuchów: stała liczba PointLight w scenie. Dodanie/usunięcie światła zmienia liczbę świateł,
+// a to wymusza rekompilację shaderów wszystkich materiałów (na Windows potrafi to zamrozić grę na setki ms)
+const BOOM_L=[0,1,2].map(()=>{const L=new THREE.PointLight(0xffffff,0,30);L.position.set(0,-60,0);scene.add(L);return L});let boomLi=0;
 const G={spark:new THREE.BoxGeometry(.02,.02,.14),drop:new THREE.SphereGeometry(.035,6,4),ball:new THREE.SphereGeometry(1,10,7),chunk:new THREE.BoxGeometry(.25,.12,.18),decal:new THREE.CircleGeometry(1,16)};
 const FM={spark:new THREE.MeshBasicMaterial({color:0xffffff}),blood:new THREE.MeshBasicMaterial({color:0x3a0303}),
   pool:new THREE.MeshBasicMaterial({color:0x220202,polygonOffset:true,polygonOffsetFactor:-2}),
   scorch:new THREE.MeshBasicMaterial({color:0x111111,polygonOffset:true,polygonOffsetFactor:-1}),
   fire:new THREE.MeshBasicMaterial({color:0xfff2d0,fog:false}),smoke:new THREE.MeshLambertMaterial({color:0x5c5c5c,transparent:true,opacity:.55,depthWrite:false}),
   char:M(0x161616,{roughness:.9,metalness:.2})};
+// rozgrzewka shaderów efektów: pierwsza eksplozja nie kompiluje już materiałów ognia/dymu/iskier/szczątków (przycięcie)
+setTimeout(()=>{try{const wg=new THREE.Group();wg.position.set(0,-80,0);
+  [[G.spark,FM.spark],[G.drop,FM.blood],[G.ball,FM.fire],[G.ball,FM.smoke],[G.chunk,FM.char],[G.decal,FM.pool],[G.decal,FM.scorch]].forEach(([g,m])=>wg.add(new THREE.Mesh(g,m)));
+  const ch=new THREE.Mesh(G.chunk,FM.char);ch.castShadow=ch.receiveShadow=true;wg.add(ch);
+  scene.add(wg);renderer.compile(scene,cam);scene.remove(wg)}catch(e){console.warn('rozgrzewka',e)}},400);
 const V=()=>new THREE.Vector3();
 function spawn(geo,mat,p,v,life,o={}){
   if(fx.length>700)return;
@@ -615,8 +623,8 @@ function blood(p,n,k){
 }
 function boom(t,big){
   const c=t.box.setFromObject(t.m).getCenter(V());
-  const L=new THREE.PointLight(0xffffff,6,big?30:18);L.position.copy(c).setY(c.y+1);scene.add(L);
-  fx.push({m:L,v:V(),life:.6,max:.6,g:0,light:true});
+  const L=BOOM_L[boomLi++%BOOM_L.length],lf={m:L,v:V(),life:.6,max:.6,g:0,light:true};
+  L.intensity=6;L.distance=big?30:18;L.position.copy(c).setY(c.y+1);L.userData.owner=lf;fx.push(lf);
   for(let i=0;i<(big?7:4);i++)spawn(G.ball,FM.fire,c.clone().add(V().set(Math.random()-.5,Math.random()*.6,Math.random()-.5).multiplyScalar(big?2:1)),V().set(0,1.5,0),.45+Math.random()*.3,{g:0,s:.2,grow:big?3.2:1.5,fade:true});
   for(let i=0;i<(big?26:14);i++)spawn(G.chunk,FM.char,c,V().set(Math.random()-.5,Math.random()*.9+.3,Math.random()-.5).multiplyScalar(big?12:8),2.5,{s:.4+Math.random()*.8,spin:V().set(Math.random(),Math.random(),Math.random()).multiplyScalar(12)});
   sparks(c,V().set(0,1,0),big?40:20);
@@ -773,8 +781,8 @@ function physStep(t,dt){
 function updateFx(dt,time){
   for(let i=fx.length-1;i>=0;i--){
     const f=fx[i];f.life-=dt;
-    if(f.life<=0){scene.remove(f.m);fx.splice(i,1);continue}
-    if(f.light){f.m.intensity=6*f.life/f.max;continue}
+    if(f.life<=0){if(f.light){if(f.m.userData.owner===f)f.m.intensity=0}else scene.remove(f.m);fx.splice(i,1);continue}
+    if(f.light){if(f.m.userData.owner===f)f.m.intensity=6*f.life/f.max;continue}
     f.v.y-=f.g*dt;f.m.position.addScaledVector(f.v,dt);
     if(f.align)f.m.lookAt(tmp.copy(f.m.position).add(f.v));
     if(f.spin){f.m.rotation.x+=f.spin.x*dt;f.m.rotation.y+=f.spin.y*dt}
@@ -790,7 +798,7 @@ function updateFx(dt,time){
       spawn(G.ball,FM.fire,b.c.clone().add(V().set((Math.random()-.5)*(b.big?2.4:1),-.4+Math.random()*.6,(Math.random()-.5)*(b.big?1.2:.6))),V().set(0,1.6,0),.5,{g:0,s:.12+.25*k,fade:true});
       if(Math.random()<.12&&fx.length<450)spawn(G.ball,FM.smoke,b.c.clone().setY(b.c.y+.6),V().set((Math.random()-.5)*.4,1.4,(Math.random()-.5)*.4),2.6,{g:0,s:.2,grow:.6})}});
   const ns=Math.max(1,Math.ceil(dt/.016)),hs=dt/ns;
-  if(PH){PH.step(1/90,dt,9);physSync();for(let k=0;k<ns;k++)targets.forEach(t=>{if(t.phys&&!t.rest&&!t.body)physStep(t,hs)})}
+  if(PH){PH.step(1/90,dt,4);physSync();for(let k=0;k<ns;k++)targets.forEach(t=>{if(t.phys&&!t.rest&&!t.body)physStep(t,hs)})}
   else for(let k=0;k<ns;k++){targets.forEach(t=>{if(t.phys&&!t.rest)physStep(t,hs)});pieces.forEach(pc=>{if(!pc.rest)physStep(pc,hs)})}
   rags.forEach(r=>ragStep(r,dt));
   if(shake>0){shake=Math.max(0,shake-dt*1.5);cam.rotation.x+=(Math.random()-.5)*.04*shake;cam.rotation.y+=(Math.random()-.5)*.04*shake}
@@ -976,7 +984,7 @@ function resetWorld(){
   targets.forEach(t=>rm(t.m));targets.length=0;
   rags.forEach(r=>r.meshes.forEach(rm));rags.length=0;
   pieces.forEach(pc=>rm(pc.m));pieces.length=0;
-  fx.forEach(f=>scene.remove(f.m));fx.length=0;
+  fx.forEach(f=>{if(!f.light)scene.remove(f.m)});fx.length=0;BOOM_L.forEach(L=>{L.intensity=0;L.userData.owner=null});
   decals.forEach(d=>scene.remove(d));decals.length=0;
   bolts.forEach(b=>scene.remove(b));bolts.length=0;burners.length=0;
   seq=0;spawnWorld();
