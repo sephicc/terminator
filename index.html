@@ -1140,19 +1140,25 @@ function playShot(){
   }
   try{const el=new Audio('strzaly.mp3');el.volume=.9;el.addEventListener('loadedmetadata',()=>{el.currentTime=a;el.play().catch(()=>{});setTimeout(()=>el.pause(),dur*1000)},{once:true});return true}catch(e){return false}
 }
-// kroki: 8 odgłosów od Jacka (T800StepsLite01-08, kroki-zrodlo/lite) sklejonych w kroki.mp3 (co 1 s), losowo bez powtórzeń pod rząd
-const STEPS=[0,1,2,3,4,5,6,7].map(i=>[i,i+.6]);
-let stepBuf=null,stepBag=[],lastStep=-1;
-async function loadSteps(){
-  try{const ab=await (await fetch('kroki.mp3')).arrayBuffer();stepBuf=await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){stepBuf=null}
+// kroki: 8 odgłosów od Jacka (T800StepsLite01-08, kroki-zrodlo/lite) sklejonych w kroki.mp3 (co 1 s) do chodu i kucania;
+// bieg (Shift) i lądowanie po skoku: krótsze wersje T800StepsLite01-08short (kroki-zrodlo/lite-short, uderzenie ~130 ms zamiast ~270 ms)
+// sklejone w kroki_bieg.mp3 (co 0.5 s, ściszone o 0.5 dB, żeby nie przesterować); każdy zestaw losowo bez powtórzeń pod rząd
+const STEPS=[0,1,2,3,4,5,6,7].map(i=>[i,i+.6]),RSTEPS=[0,1,2,3,4,5,6,7].map(i=>[i*.5,i*.5+.48]);
+const stepSet={walk:{buf:null,bag:[],last:-1,sl:STEPS},run:{buf:null,bag:[],last:-1,sl:RSTEPS}};
+async function loadStepBuf(url,set){
+  try{const ab=await (await fetch(url)).arrayBuffer();set.buf=await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){set.buf=null}
 }
+function loadSteps(){loadStepBuf('kroki.mp3',stepSet.walk);loadStepBuf('kroki_bieg.mp3',stepSet.run)}
 function playStep(run,soft){
-  if(muted||!stepBuf||!actx)return;
-  if(!stepBag.length){stepBag=STEPS.map((_,i)=>i).sort(()=>Math.random()-.5);if(stepBag[0]===lastStep)stepBag.push(stepBag.shift())}
-  const [a,b]=STEPS[lastStep=stepBag.shift()];
+  if(muted||!actx)return;
+  // bieg na krótkich krokach; jeśli kroki_bieg.mp3 się nie wczytał, zostają zwykłe
+  const S=run&&stepSet.run.buf?stepSet.run:stepSet.walk,r=S===stepSet.run;
+  if(!S.buf)return;
+  if(!S.bag.length){S.bag=S.sl.map((_,i)=>i).sort(()=>Math.random()-.5);if(S.bag[0]===S.last)S.bag.push(S.bag.shift())}
+  const [a,b]=S.sl[S.last=S.bag.shift()];
   const t=actx.currentTime,src=actx.createBufferSource(),g=actx.createGain();
-  src.buffer=stepBuf;src.playbackRate.value=(run?1.02:soft?.92:.97)+Math.random()*.06;
-  g.gain.value=(run?.62:soft?.3:.5)*(.88+Math.random()*.12);
+  src.buffer=S.buf;src.playbackRate.value=(run?1.02:soft?.92:.97)+Math.random()*.06;
+  g.gain.value=(r?.66:run?.62:soft?.3:.5)*(.88+Math.random()*.12);
   src.connect(g);g.connect(outG);src.start(t,a,b-a);
 }
 function sfx(kind){
