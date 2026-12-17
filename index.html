@@ -560,7 +560,7 @@ function handPose(u,tr){
   for(let k=0;k<4;k++)for(let j=0;j<3;j++){const i=2+k*3+j;B[i].quaternion.setFromAxisAngle(handR.ax[i],FOPEN[k][j]*f+(k===0?TRIG[j]*tr:0))}
   B[14].quaternion.setFromAxisAngle(handR.ax[14],TOPEN*th);
 }
-function startSpin(delay){spinT=-delay;spinSnd=0}
+function startSpin(delay){spinT=-delay;spinSnd=0;pickReload()}
 function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity();handPose(-1,0)}
 function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+.06;startSpin(0)}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
@@ -1066,11 +1066,11 @@ function initAudio(){
 // strzały: osobne odgłosy wycięte z pliku strzaly.mp3 [początek, koniec] w sekundach
 const SHOTS=[[.05,1.51],[2.47,4.03],[5.2,6.66],[21.7,22.61],[23.19,24.1],[24.87,25.78]];
 let shotBuf=null,shotBag=[],lastShot=-1,lockBuf=null,pickBuf=null,sgBuf=null,lvBuf=null;
-// Winchester: 3 wystrzały z pliku Jacka (0:29–0:39) w shotgun12.mp3 co 2.5 s, losowane bez powtórzeń pod rząd; dźwignia syntetyczna (dzwignia.mp3)
+// Winchester: 3 wystrzały z pliku Jacka (0:29–0:39) w shotgun12.mp3 co 2.5 s, losowane bez powtórzeń pod rząd; przeładowanie: przeladowanie.mp3 (niżej)
 const SG_SHOTS=[[0,2.157],[2.5,4.627],[5,7.277]];let sgBag=[],sgLast=-1;
 async function loadShotgun(){
   const ld=async u=>{try{const ab=await (await fetch(u)).arrayBuffer();return await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){return null}};
-  sgBuf=await ld('shotgun12.mp3');lvBuf=await ld('dzwignia.mp3');
+  sgBuf=await ld('shotgun12.mp3');lvBuf=await ld('przeladowanie.mp3');
 }
 function playBuf(b,url,gain,rate){
   if(muted)return;
@@ -1089,12 +1089,20 @@ function playShotgun(){
   if(sgBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.85;src.buffer=sgBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(outG);src.start(actx.currentTime,a,b-a);return}
   try{const el=new Audio('shotgun12.mp3');el.volume=.85;el.addEventListener('loadedmetadata',()=>{el.currentTime=a;el.play().catch(()=>{});setTimeout(()=>el.pause(),(b-a)*1000)},{once:true})}catch(e){}
 }
-function playLever(){playBuf(lvBuf,'dzwignia.mp3',.9,.97+Math.random()*.06)}
-// dzwignia.mp3: otwarcie 0–0.2 s, zamknięcie od 0.24 s (+ łuska); przy obrocie każda część gra osobno
+// przeładowanie: 3 nagrania od Jacka (shotgun_reload1-3, shotgun-zrodlo/przeladowanie) w przeladowanie.mp3 co 1 s (stereo),
+// losowane bez powtórzeń pod rząd; każde dzielone na otwarcie i zamknięcie dźwigni i zgrane z obrotem:
+// uderzenie otwarcia przy pełnym otwarciu dźwigni (RL_OPEN s od startu obrotu), uderzenie zamknięcia przy zatrzaśnięciu (RL_SHUT)
+// [otwarcie od, do, uderzenie, zamknięcie od, do, uderzenie] w s od początku nagrania
+const RL=[[0,.3,.11,.4,.74,.49],[0,.285,.13,.29,.54,.35],[0,.245,.14,.25,.49,.31]],RL_OPEN=.1,RL_SHUT=.36;
+let rlBag=[],rlLast=-1,rlV=0;
+function pickReload(){if(!rlBag.length){rlBag=RL.map((_,i)=>i).sort(()=>Math.random()-.5);if(rlBag[0]===rlLast)rlBag.push(rlBag.shift())}rlV=rlLast=rlBag.shift()}
+// moment (czas obrotu spinT), w którym trzeba zacząć część, żeby uderzenie wypadło we właściwej chwili animacji
+function reloadAt(open){const r=RL[rlV];return open?RL_OPEN-(r[2]-r[0]):RL_SHUT-(r[5]-r[3])}
 function playLeverPart(open){
-  if(muted)return;
-  if(lvBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.9;src.buffer=lvBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(outG);if(open)src.start(0,0,.2);else src.start(0,.24);return}
-  if(!open)playLever();
+  if(muted||!lvBuf||!actx)return;
+  const r=RL[rlV],a=rlV+(open?r[0]:r[3]),b=rlV+(open?r[1]:r[4]);
+  const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.6;src.buffer=lvBuf;src.playbackRate.value=.98+Math.random()*.04;
+  src.connect(g);g.connect(outG);src.start(0,a,b-a);
 }
 async function loadPickup(){
   try{const ab=await (await fetch('btdb.mp3')).arrayBuffer();pickBuf=await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){pickBuf=null}
@@ -1377,8 +1385,8 @@ function update(dt,time){
     if(weapon!=='win')stopSpin();
     else{spinT+=dt;const u=Math.min(1,Math.max(0,spinT/SPIN_D));spinPose(u);if(spinT<=0&&handR)handPose(-1,shotT<.03?shotT/.03:Math.max(0,1-(shotT-.03)/.09));
       if(spinT>0)cyc=Math.sin(Math.PI*u);
-      if(spinSnd<1&&u>=.06){spinSnd=1;playLeverPart(true)}
-      if(spinSnd<2&&u>=.7){spinSnd=2;playLeverPart(false)}
+      if(spinSnd<1&&spinT>=reloadAt(true)){spinSnd=1;playLeverPart(true)}
+      if(spinSnd<2&&spinT>=reloadAt(false)){spinSnd=2;playLeverPart(false)}
       if(spinT>=SPIN_D)stopSpin();}
   }
   gun.position.set(GB.x-swayX*.025+Math.sin(bob*.5)*.012*bb,GB.y+swayY*.02-Math.abs(Math.cos(bob*.5))*.01*bb+br-swapK*.32-cyc*.02-crouchK*.02-Math.sin(Math.PI*landK)*.03+Math.min(.03,jumpV*.006),GB.z+recoil*.07);
