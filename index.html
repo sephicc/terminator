@@ -320,7 +320,9 @@ const WIN_S=.37,WIN_P=.08,WIN_OFF=[0,-.0256,-.1483],WIN_TIP=[0,.2082,-.5138];
 const HAND_POS_W=[0.0184,0.118,0.1095],HAND_ROT_W=[0.1786,0.1415,-0.3754];
 // kości dłoni trzymającej Winchestera (natywny układ ręki, poza chwytu): [x,y,z, oś x,y,z, rodzic]
 // 0 przedramię, 1 nadgarstek, 2..13 palce (wskazujący, środkowy, serdeczny, mały; po 3 stawy), 14 kciuk
-const HB=[[0,0,0,0,0,0,-1],[0,0.062,-0.003,0,0,0,0],[-0.00505,0.0814,-0.00939,0.27314,0.93318,-0.23361,1],[-0.01337,0.08348,-0.01081,0.27314,0.93318,-0.23361,2],[-0.01621,0.08572,-0.00516,0.27314,0.93318,-0.23361,3],[-0.00958,0.07752,-0.00946,0.74217,0.67022,0,1],[-0.01532,0.08388,-0.00623,0.74217,0.67022,0,5],[-0.01431,0.08276,0.00171,0.74217,0.67022,0,6],[-0.0143,0.07326,-0.00946,0.74217,0.67022,0,1],[-0.0197,0.07924,-0.00622,0.74217,0.67022,0,8],[-0.01844,0.07784,-0.00025,0.74217,0.67022,0,9],[-0.01816,0.06977,-0.00946,0.74217,0.67022,0,1],[-0.02307,0.07521,-0.00931,0.74217,0.67022,0,11],[-0.02448,0.07677,-0.00476,0.74217,0.67022,0,12],[0.00247,0.07194,-0.00012,0.50668,-0.85968,0.06503,1]],HB_N=[475,65532,15855],HB_RLE='ASoAACoAAVcBADAAAUcCAJIAASwADtAAAaQABl8BBTAAAV4BBeEAAUUBBbYBC8gABHMBA4oBBtMAB3ABAsgAA7EAAjAAAT8BAjsAAUAAAgwAAfYAAlMAAVEAAkoAA2gAAhMBAbsACQkCCHgBCl8AAaMACl8AAYUACj0BAcoACKQBAWcAC6oAAcAAC0QAAesADKcAC0cAAYkADFIACxwADKkBC80ADJgACxoAAY4BDuADAI4BAY0AAOoPAWUJDt4RAVwJBmwABTAABhwBATAABeMDAYQDBdcMAd4CBbAACIIBBagBBjgDBdUIC1gABJwECHcBBEYAA4YEBkYAB5AACEUEAQ8CC/IAAU4CC0wKAR8BDKgAC0gCAUMADH0AC40ADK0AC3kBATAADG8ACzAADLMDC/IADJUEC/wBDDAAC4wGDqUFAD4AAQYAABwBASoABSoABioAASoABT8AAQYABWkACCoABRUABioABD8ACCoAA1QAAaAACyoADCoACz8ADCoACyoAASoACyoADCoAARcADhEAAlgAASoADuUAAQkADioAAZICDCoACz8ADD8ACq8ACCoAASoACDIAClIACF8BCaMACIYAAdEAAkEAAyoAAkgABRUAAZIAAjwBAZ4AAl4AARUAAj8AAxAABxUABhUAB6oADmoDAQADDkgAAvcADk0AASEBDjAAAasBC1ADCBcFAacBCtQEAUYACjQAAZ8ACE4AATAACEUACmQACOUPCQIFCHAAAbsBAu8BA38AAt4BBYABAlMJAQ8CAjQAAQoAAqAABQYAAqIKATUDAhYCATAAAjAAA20AAnwABzcABjAAB8sD';
+// szkielet dłoni v2: kości [x,y,z,rodzic] w natywnym układzie ręki, HBA osie obrotu kości (palce: zginanie, u podstawy też odwodzenie;
+// kciuk: podstawa 3 osie, środek i czubek po 2), HB_RLE indeks kości na wierzchołek (model/narzedzia/kosci_dloni2.py)
+const HB=[[0.0,0.0,0.0,-1],[0.0,0.062,-0.003,0],[-0.00505,0.0814,-0.00939,1],[-0.01337,0.08348,-0.01081,2],[-0.01621,0.08572,-0.00516,3],[-0.00958,0.07752,-0.00946,1],[-0.01532,0.08388,-0.00623,5],[-0.01431,0.08276,0.00171,6],[-0.0143,0.07326,-0.00946,1],[-0.0197,0.07924,-0.00622,8],[-0.01844,0.07784,-0.00025,9],[-0.01816,0.06977,-0.00946,1],[-0.02307,0.07521,-0.00931,11],[-0.02448,0.07677,-0.00476,12],[0.00247,0.07194,-0.00012,1],[0.00026,0.0656,-0.00376,14],[-0.00298,0.06469,0.00341,15]],HBA=[[],[],[[0.2731,0.9332,-0.2336],[-0.2793,0.3093,0.909]],[[0.2731,0.9332,-0.2336]],[[0.2731,0.9332,-0.2336]],[[0.7422,0.6702,0.0],[-0.2793,0.3093,0.909]],[[0.7422,0.6702,0.0]],[[0.7422,0.6702,0.0]],[[0.7422,0.6702,0.0],[-0.2793,0.3093,0.909]],[[0.7422,0.6702,0.0]],[[0.7422,0.6702,0.0]],[[0.7422,0.6702,0.0],[-0.2793,0.3093,0.909]],[[0.7422,0.6702,0.0]],[[0.7422,0.6702,0.0]],[[-0.6092,0.6746,-0.4168],[-0.2793,0.3093,0.909],[0.7422,0.6702,0.0]],[[0.3431,0.3911,-0.854],[0.758,-0.6523,0.0058]],[[-0.6061,-0.7076,-0.3634],[0.682,-0.6974,0.2204]]],HB_N=[475,65532,15855],HB_RLE='ASoAACoAAVcBADAAAUcCAJIAASwAD3gADiwADywAAaQABl8BBTAAAV4BBeEAAUUBBbYBC8gABHMBA4oBBtMAB3ABAsgAA7EAAjAAAT8BAjsAAUAAAgwAAfYAAlMAAVEAAkoAA2gAAhMBAbsACQkCCHgBCl8AAaMACl8AAYUACj0BAcoACKQBAWcAC6oAAcAAC0QAAesADKcAC0cAAYkADFIACxwADKkBC80ADJgACxoAAY4BEOsADpQAD8AAEPoAD6cAAI4BAY0AAOoPAWUJD94ADoMID30IAVwJBmwABTAABhwBATAABeMDAYQDBdcMAd4CBbAACIIBBagBBjgDBdUIC1gABJwECHcBBEYAA4YEBkYAB5AACEUEAQ8CC/IAAU4CC0wKAR8BDKgAC0gCAUMADH0AC40ADK0AC3kBATAADG8ACzAADLMDC/IADJUEC/wBDDAAC4wGD84AEDYED6EAAD4AAQYAABwBASoABSoABioAASoABT8AAQYABWkACCoABRUABioABD8ACCoAA1QAAaAACyoADCoACz8ADCoACyoAASoACyoADCoAARcAEBEAAlgAASoADl4ADxUAEF0ADxUAAQkADioAAZICDCoACz8ADD8ACq8ACCoAASoACDIAClIACF8BCaMACIYAAdEAAkEAAyoAAkgABRUAAZIAAjwBAZ4AAl4AARUAAj8AAxAABxUABhUAB6oAD7wCDq4AAQADEEgAAvcAEE0AASEBDjAAAasBC1ADCBcFAacBCtQEAUYACjQAAZ8ACE4AATAACEUACmQACOUPCQIFCHAAAbsBAu8BA38AAt4BBYABAlMJAQ8CAjQAAQoAAqAABQYAAqIKATUDAhYCATAAAjAAA20AAnwABzcABjAAB8sD';
 let weapon='plasma',plasmaSet=null,winSet=null;
 function woodTex(){let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
   const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
@@ -447,7 +449,7 @@ const gun=new THREE.Group(),gunBody=new THREE.Group();gun.add(gunBody);
       // reszta broni wisi na zawiasie dźwigni (A: pętla, C: zawias); układ w jednostkach modelu
       if(wm.children.length>=3){const [wMet,wWood,wLev]=wm.children.slice(0,3);
         const sA=new THREE.Group(),sB=new THREE.Group(),sC=new THREE.Group(),sD=new THREE.Group();
-        sA.position.set(...SPIN_C);sB.position.set(-SPIN_C[0],-SPIN_C[1],-SPIN_C[2]);sC.position.set(...LEV_H);sD.position.set(-LEV_H[0],-LEV_H[1],-LEV_H[2]);
+        sA.position.set(...CL);sB.position.set(-CL[0],-CL[1],-CL[2]);sC.position.set(...LEV_H);sD.position.set(-LEV_H[0],-LEV_H[1],-LEV_H[2]);
         wm.add(sA);sA.add(sB);sB.add(wLev,sC);sC.add(sD);sD.add(wMet,wWood);spinParts={A:sA,C:sC};}
       const arm2=await loadPose('reka_w.txt',arm);arm2.scale.copy(arm.scale);arm2.position.copy(arm.position);
       const handG2=new THREE.Group();handG2.add(arm2);handG2.quaternion.copy(handG.quaternion);
@@ -522,7 +524,7 @@ function rigHand(arm2,wfp){
   const ms=arm2.children.filter(m=>m.isMesh);
   if(o!==bi.length||ms.length!==HB_N.length||ms.some((m,i)=>m.geometry.attributes.position.count!==HB_N[i]))throw new Error('siatka ręki nie pasuje do kości');
   const B=HB.map(()=>new THREE.Bone());
-  HB.forEach((b,i)=>{const pp=b[6]>=0?HB[b[6]]:[0,0,0];B[i].position.set(b[0]-pp[0],b[1]-pp[1],b[2]-pp[2]);if(b[6]>=0)B[b[6]].add(B[i])});
+  HB.forEach((b,i)=>{const pp=b[3]>=0?HB[b[3]]:[0,0,0];B[i].position.set(b[0]-pp[0],b[1]-pp[1],b[2]-pp[2]);if(b[3]>=0)B[b[3]].add(B[i])});
   arm2.add(B[0]);fpScene.updateMatrixWorld(true);
   const sk=new THREE.Skeleton(B);o=0;
   ms.forEach(m=>{const n=HB_N[ms.indexOf(m)],si=new Uint16Array(n*4),sw=new Float32Array(n*4);
@@ -533,7 +535,7 @@ function rigHand(arm2,wfp){
   // oś obrotu broni (z modelu) w układzie ręki: nadgarstek odchyla się w tej samej płaszczyźnie, w której kręci się broń
   const axW=new THREE.Vector3(0,0,1).transformDirection(spinParts?spinParts.A.matrixWorld:wfp.matrixWorld).transformDirection(arm2.matrixWorld.clone().invert());
   B[1].attach(wfp);
-  return {B,axW,ax:HB.map(b=>new THREE.Vector3(b[3],b[4],b[5]))};
+  return {B,axW,ax:HBA.map(a=>a.map(v=>new THREE.Vector3(...v))),acc:HB.map(()=>[0,0,0]),lag:{x:0,v:0,w:0}};
 }
 // krzywe ruchu w czasie obrotu (u 0..1, klatki [u,wartość], interpolacja Catmull-Rom = płynnie przez klatki):
 // FLEX łokieć (+ ręka w górę/do siebie), WR nadgarstek w płaszczyźnie obrotu (+ w tę samą stronę co lufa w górę),
@@ -542,10 +544,7 @@ const FLEX=[[0,0],[.07,-.1],[.2,.36],[.4,.12],[.52,.02],[.66,.12],[.8,-.05],[.92
   WR=[[0,0],[.07,-.22],[.24,.4],[.5,-.1],[.7,.22],[.84,-.06],[1,0]],
   ROLL=[[0,0],[.18,.18],[.46,-.22],[.78,.05],[1,0]],
   YAW=[[0,0],[.16,-.08],[.42,.2],[.62,.06],[.82,-.02],[1,0]],
-  FING=[[0,0],[.12,0],[.28,1],[.56,.9],[.7,-.35],[.86,.05],[1,0]],
-  THB=[[0,0],[.14,0],[.3,1],[.6,.8],[.72,-.2],[.88,0],[1,0]];
-// rozluźnienie na staw (rad, ujemne = prostowanie) dla palców: wskazujący (na spuście) mniej
-const FOPEN=[[-.1,-.14,-.08],[-.2,-.26,-.14],[-.22,-.28,-.12],[-.24,-.3,-.1]],TOPEN=-.28,TRIG=[.16,.22,.12];
+  THB_UNUSED=0;
 function kf(K,u){
   const n=K.length;if(u<=K[0][0])return K[0][1];if(u>=K[n-1][0])return K[n-1][1];
   let i=1;while(u>K[i][0])i++;
@@ -553,23 +552,61 @@ function kf(K,u){
   const m=j=>(j<=0||j>=n-1)?0:(K[j+1][1]-K[j-1][1])/(K[j+1][0]-K[j-1][0])*h;
   return (2*x3-3*x2+1)*a[1]+(x3-2*x2+x)*m(i-1)+(-2*x3+3*x2)*b[1]+(x3-x2)*m(i);
 }
-// poza dłoni: u = faza obrotu (lub -1 bez obrotu), tr = nacisk na spust 0..1
-function handPose(u,tr){
-  if(!handR)return;const B=handR.B,f=u<0?0:kf(FING,u),th=u<0?0:kf(THB,u),w=u<0?0:kf(WR,u);
-  B[1].quaternion.setFromAxisAngle(handR.axW,-w);
-  for(let k=0;k<4;k++)for(let j=0;j<3;j++){const i=2+k*3+j;B[i].quaternion.setFromAxisAngle(handR.ax[i],FOPEN[k][j]*f+(k===0?TRIG[j]*tr:0))}
-  B[14].quaternion.setFromAxisAngle(handR.ax[14],TOPEN*th);
+// ---- dłoń przy strzale i przeładowaniu (pozy: rad, zmiana względem chwytu; kolejne liczby = kolejne osie kości z HBA) ----
+// CL: środek koła wpisanego w pętlę dźwigni (model) = oś, wokół której broń obraca się na palcu
+const CL=[.746,.105,.0866];
+// HOOK: chwyt puszczony, broń wisi na palcu środkowym przełożonym przez pętlę; wskazujący zdjęty ze spustu, mały podwinięty,
+// HOOK_D/HOOK_T: broń zsunięta z dłoni wzdłuż palców (model) i pochylenie osi; dobrane bez kolizji w całym obrocie (model/narzedzia/hak_dloni.py)
+const P_HOOK={2:[0.3,0.058],3:[-0.75],4:[-1.19],5:[-0.15,-0.162],6:[-0.488],7:[0.448],8:[-0.1],9:[-0.285],10:[0.387],11:[0.981],12:[-0.35],14:[-0.0,-0.0,-0.048],15:[-0.0,-0.056],16:[0.036]},HOOK_D=[-0.0039, -0.0058, 0.1189],HOOK_T=[0.0, -0.0];
+// OPEN: palce rozprostowane przy puszczaniu chwytu; RECV: dłoń otwarta na przyjęcie kolby przy łapaniu
+const P_OPEN={2:[-0.098,-0.128],3:[-0.755],4:[-1.419],5:[0.154,-0.243],6:[-0.565],8:[0.162,-0.051],9:[-0.754],10:[-0.048],11:[0.69,0.208],12:[-0.73],14:[-0.0,0.0,0.043],15:[0.022,-0.138]},P_RECV={2:[-0.176,-0.121],3:[-0.858],4:[-1.589],5:[-0.789,0.267],6:[-1.061],7:[0.697],8:[-0.442,0.281],9:[-0.822],10:[1.215],11:[0.214,0.249],12:[-0.557],14:[-0.031,0.03],15:[-0.0,-0.022]};
+const P_TRIG={2:[.2],3:[.3],4:[.16]};
+const P_SQZ={2:[.05],3:[.06],4:[.04],5:[.07],6:[.09],7:[.05],8:[.07],9:[.09],10:[.05],11:[.07],12:[.09]};
+const P_LAG={3:[.5],4:[.4],6:[.25],7:[.25],9:[.5],10:[.4],12:[.5],15:[.3],16:[.4]};
+const HGRP={2:0,3:0,4:0,5:1,6:1,7:1,8:2,9:2,10:2,11:3,12:3,14:4,15:4,16:4};
+// oś czasu w fazie obrotu u: [a,b,c,d] = waga rośnie 0→1 na [a,b] i spada 1→0 na [c,d]
+// stag: przesunięcie okien haka i przyjęcia dla palca (wskazujący, środkowy, serdeczny, mały, kciuk) = łapanie od małego
+const H_T={open:[0,.05,.08,.14],hook:[.07,.15,.6,.7],recv:[.6,.7,.84,.92],slide:[.03,.1,.78,.86],stag:[.03,.01,-.01,-.02,.02],sqz:[.88,.98,.7]};
+const KICK_A=.2,KICK_S=.8,LAG_K=420,LAG_C=26,LAG_G=.01;
+
+const _hq=new THREE.Quaternion();
+function hAdd(P,w,g){if(!w)return;const A=handR.acc;for(const b in P){if(g!=null&&HGRP[b]!==g)continue;const v=P[b],a=A[b];for(let k=0;k<v.length;k++)a[k]+=w*v[k]}}
+function hApply(){const {B,ax,acc}=handR;for(let i=2;i<B.length;i++){const q=B[i].quaternion,a=acc[i];q.identity();for(let k=0;k<ax[i].length;k++)if(a[k]){_hq.setFromAxisAngle(ax[i][k],a[k]);q.multiply(_hq)}a[0]=a[1]=a[2]=0}}
+// strzał: spust (tr 0..1), podbicie nadgarstka od odrzutu (rad) i krótkie zaciśnięcie dłoni
+function shotTrig(){return shotT<0?0:shotT<.03?shotT/.03:Math.max(0,1-(shotT-.03)/.09)}
+function shotEnv(){return shotT<0||shotT>.6?0:shotT<.012?shotT/.012:Math.exp(-(shotT-.012)/.045)}
+// waga rośnie 0→1 na [a,b] i spada 1→0 na [c,d]
+function hEnv(u,W,o=0){return sstep(W[0]+o,W[1]+o,u)*(1-sstep(W[2]+o,W[3]+o,u))}
+// poza dłoni: u faza obrotu (-1 = bez obrotu), tr spust, kick odrzut nadgarstka, sq zaciśnięcie
+// kolejność w obrocie: palce się otwierają, broń zsuwa się na palec środkowy (hak), obraca się, dłoń otwiera się na przyjęcie kolby,
+// broń wsuwa się z powrotem, palce zaciskają się od małego do wskazującego (na spust), krótki ścisk
+function handPose(u,tr,kick=0,sq=0){
+  if(!handR)return;
+  handR.lag.w=(u<0?0:kf(WR,u))+kick;
+  handR.B[1].quaternion.setFromAxisAngle(handR.axW,-handR.lag.w);
+  if(u>=0){const T=H_T;
+    for(let g=0;g<5;g++){const o=T.stag[g];hAdd(P_OPEN,hEnv(u,T.open),g);hAdd(P_HOOK,hEnv(u,T.hook,o),g);hAdd(P_RECV,hEnv(u,T.recv,o),g)}
+    if(u>T.sqz[0])sq+=Math.sin(Math.PI*Math.min(1,(u-T.sqz[0])/(T.sqz[1]-T.sqz[0])))*T.sqz[2]}
+  hAdd(P_TRIG,tr);hAdd(P_SQZ,sq);hAdd(P_LAG,handR.lag.x);
+  hApply();
+}
+// bezwładność palców: sprężyna goniąca -LAG_G*prędkość nadgarstka (palce zostają w tyle przy szarpnięciu)
+function handLag(dt){
+  if(!handR||dt<=0)return;const L=handR.lag,om=(L.w-(L.pw??L.w))/dt;L.pw=L.w;
+  const a=LAG_K*(-LAG_G*om-L.x)-LAG_C*L.v;L.v+=a*dt;L.x=Math.max(-.2,Math.min(.2,L.x+L.v*dt));
 }
 function startSpin(delay){spinT=-delay;spinSnd=0;pickReload()}
-function stopSpin(){spinT=-9;if(spinParts){spinParts.A.rotation.z=0;spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity();handPose(-1,0)}
+function stopSpin(){spinT=-9;if(spinParts){spinParts.A.position.set(...CL);spinParts.A.rotation.set(0,0,0);spinParts.C.rotation.z=0}if(flick)flick.O.quaternion.identity();if(handR){handR.lag.x=handR.lag.v=0}handPose(-1,0)}
 function reloadSpin(){if(weapon!=='win'||cycleT>0||!winSet)return;cycleT=SPIN_D+.06;startSpin(0)}
 function sstep(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)}
 // poza obrotu dla u 0..1: kąt broni 0→-2π (lufa najpierw w górę i do siebie; wolny start i koniec), dźwignia otwiera się na początku i zatrzaskuje przed końcem
 function spinPose(u){
   const ph=-(2*Math.PI*u-Math.sin(2*Math.PI*u)),op=sstep(.04,.2,u)*(1-sstep(.6,.72,u)),al=-LEV_A*op;
-  if(spinParts){spinParts.A.rotation.z=ph+al;spinParts.C.rotation.z=-al}
+  if(spinParts){const s=hEnv(u,H_T.slide);
+    // broń zsuwa się z dłoni na palec środkowy (HOOK_D) i obraca na nim (oś lekko pochylona HOOK_T)
+    spinParts.A.position.set(CL[0]+HOOK_D[0]*s,CL[1]+HOOK_D[1]*s,CL[2]+HOOK_D[2]*s);spinParts.A.rotation.set(HOOK_T[0]*s,HOOK_T[1]*s,ph+al);spinParts.C.rotation.z=-al}
   if(flick){fqC.setFromAxisAngle(fY,kf(YAW,u));fqA.setFromAxisAngle(fX,kf(FLEX,u));fqB.setFromAxisAngle(flick.ax,kf(ROLL,u));flick.O.quaternion.copy(fqC).multiply(fqA).multiply(fqB)}
-  handPose(u,0);
+  handPose(spinT<=0?-1:u,shotTrig(),shotEnv()*KICK_A,shotEnv()*KICK_S);
 }
 function tracer(a,b){
   const m=new THREE.Line(trGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75,fog:false}));
@@ -1383,7 +1420,7 @@ function update(dt,time){
   let cyc=0;
   if(spinT>-9){
     if(weapon!=='win')stopSpin();
-    else{spinT+=dt;const u=Math.min(1,Math.max(0,spinT/SPIN_D));spinPose(u);if(spinT<=0&&handR)handPose(-1,shotT<.03?shotT/.03:Math.max(0,1-(shotT-.03)/.09));
+    else{spinT+=dt;const u=Math.min(1,Math.max(0,spinT/SPIN_D));spinPose(u);handLag(dt);
       if(spinT>0)cyc=Math.sin(Math.PI*u);
       if(spinSnd<1&&spinT>=reloadAt(true)){spinSnd=1;playLeverPart(true)}
       if(spinSnd<2&&spinT>=reloadAt(false)){spinSnd=2;playLeverPart(false)}
