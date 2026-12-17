@@ -20,6 +20,14 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #start p{margin:6px 0;color:#ffd7cf;font-size:16px}
 #start .go{margin-top:22px;display:inline-block;border:2px solid #fff;padding:12px 26px;font-size:18px;color:#fff}
 #start .keys{margin-top:18px;font-size:14px;color:#ffc4b8;line-height:1.7}
+#pause{position:fixed;inset:0;display:grid;place-items:center;background:rgba(30,0,0,.55);z-index:5;font-family:'Chakra Petch',system-ui,sans-serif}
+#pause .box{width:340px;padding:26px 34px 24px;border:2px solid #fff;background:rgba(40,0,0,.78);text-align:center;box-shadow:0 0 24px rgba(159,232,255,.25)}
+#pause h2{margin:0 0 22px;font-size:34px;letter-spacing:.14em;text-shadow:0 0 12px #9fe8ff}
+#pause .row{margin:8px 0 6px;text-align:left;font-size:15px;color:#ffd7cf;letter-spacing:.06em;display:flex;justify-content:space-between}
+#pause input[type=range]{width:100%;accent-color:#fff;margin:4px 0 10px;cursor:pointer}
+#pause button{display:block;width:100%;margin:12px 0 0;padding:11px 0;background:transparent;border:2px solid #fff;color:#fff;font:inherit;font-size:17px;letter-spacing:.1em;cursor:pointer}
+#pause button:hover{background:rgba(255,255,255,.16)}
+#pause .hint{margin-top:16px;font-size:12px;color:#ffb3a6;opacity:.85}
 #loading{position:fixed;inset:0;display:grid;place-items:center;color:#ff6a50;z-index:6;background:#000}
 .hidden{display:none!important}
 </style>
@@ -31,7 +39,17 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
     <h1>MACHINE EYE</h1>
     <p>Prototype: infrared view and outline target acquisition</p>
     <div class="go">CLICK TO START</div>
-    <div class="keys">WASD move · mouse look · Shift run · Space jump · hold Ctrl crouch (C toggles) · F fullscreen · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
+    <div class="keys">WASD move · mouse look · Shift run · Space jump · hold Ctrl crouch (C toggles) · F fullscreen · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause menu (volume, restart)<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
+  </div>
+</div>
+<div id="pause" class="hidden">
+  <div class="box">
+    <h2>PAUSED</h2>
+    <div class="row"><span>MASTER VOLUME</span><span id="pVolV">100%</span></div>
+    <input id="pVol" type="range" min="0" max="100" step="1" value="100">
+    <button id="pRestart">RESTART MAP</button>
+    <button id="pResume">RESUME</button>
+    <div class="hint">Esc or RESUME returns to the game</div>
   </div>
 </div>
 <canvas id="gl"></canvas>
@@ -1016,10 +1034,13 @@ function diskLevel(){
   const t=bgSrc?LA+((actx.currentTime-bgT0)%(LE-LA)):(bgEl&&!bgEl.paused&&bgEl.currentTime>0)?bgEl.currentTime:(clock.elapsedTime%55.1);
   const i=Math.floor(t/.02);let m=0;for(let k=i-2;k<=i;k++)m=Math.max(m,+(DISK[k]||0));return m;
 }
-let actx=null,master=null,bgEl=null,muted=false;
+let actx=null,master=null,bgEl=null,muted=false,outG=null;
+// głośność główna (suwak w menu pauzy, zapamiętana w przeglądarce): wszystkie dźwięki idą przez outG
+let masterVol=1;try{const v=parseFloat(localStorage.getItem('okoVol'));if(v>=0&&v<=1)masterVol=v}catch(e){}
+function applyVol(){if(outG)outG.gain.value=muted?0:masterVol;if(bgEl){bgEl.volume=.45*masterVol;bgEl.muted=muted}}
 // pętla tła bez przerwy: pomijamy ciche wejście/wyjście pliku i zszywamy koniec z początkiem przenikaniem
 let bgSrc=null,bgGain=null,bgT0=0;const LA=1.4,LE=54.3,XF=.5;
-function fallbackBg(){bgEl=new Audio('tlo.mp3');bgEl.loop=true;bgEl.volume=.45;bgEl.muted=muted;const p=bgEl.play();if(p&&p.catch)p.catch(()=>{})}
+function fallbackBg(){bgEl=new Audio('tlo.mp3');bgEl.loop=true;applyVol();const p=bgEl.play();if(p&&p.catch)p.catch(()=>{})}
 async function startBg(){
   try{
     const ab=await (await fetch('tlo.mp3')).arrayBuffer();
@@ -1031,13 +1052,13 @@ async function startBg(){
       d.set(src.subarray(a,a+len));
       for(let i=0;i<x;i++){const t=i/x*Math.PI/2;d[len-x+i]=src[a+len-x+i]*Math.cos(t)+src[a-x+i]*Math.sin(t)}
     }
-    bgGain=actx.createGain();bgGain.gain.value=muted?0:.45;bgGain.connect(actx.destination);
+    bgGain=actx.createGain();bgGain.gain.value=.45;bgGain.connect(outG);
     bgSrc=actx.createBufferSource();bgSrc.buffer=out;bgSrc.loop=true;bgSrc.connect(bgGain);bgSrc.start();bgT0=actx.currentTime;
   }catch(e){fallbackBg()}
 }
 function initAudio(){
   try{
-    actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=.5;master.connect(actx.destination);
+    actx=new (window.AudioContext||window.webkitAudioContext)();outG=actx.createGain();outG.gain.value=muted?0:masterVol;outG.connect(actx.destination);master=actx.createGain();master.gain.value=.5;master.connect(outG);
     if(actx.resume)actx.resume();
   }catch(e){actx=null}
   if(actx){startBg();loadShots();loadLock();loadSteps();loadPickup();loadShotgun()}else fallbackBg();
@@ -1053,26 +1074,26 @@ async function loadShotgun(){
 }
 function playBuf(b,url,gain,rate){
   if(muted)return;
-  if(b&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=gain;src.buffer=b;src.playbackRate.value=rate;src.connect(g);g.connect(actx.destination);src.start();return}
+  if(b&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=gain;src.buffer=b;src.playbackRate.value=rate;src.connect(g);g.connect(outG);src.start();return}
   try{const el=new Audio(url);el.volume=Math.min(1,gain);el.play().catch(()=>{})}catch(e){}
 }
 function playMark(on){
   if(!actx||muted)return;const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type='square';
   o.frequency.setValueAtTime(on?1500:1100,t);o.frequency.setValueAtTime(on?2100:800,t+.06);
-  g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.15);
+  g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(outG);o.start(t);o.stop(t+.15);
 }
 function playShotgun(){
   if(muted)return;
   if(!sgBag.length){sgBag=SG_SHOTS.map((_,i)=>i).sort(()=>Math.random()-.5);if(sgBag[0]===sgLast)sgBag.push(sgBag.shift())}
   const [a,b]=SG_SHOTS[sgLast=sgBag.shift()];
-  if(sgBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.85;src.buffer=sgBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(actx.destination);src.start(actx.currentTime,a,b-a);return}
+  if(sgBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.85;src.buffer=sgBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(outG);src.start(actx.currentTime,a,b-a);return}
   try{const el=new Audio('shotgun12.mp3');el.volume=.85;el.addEventListener('loadedmetadata',()=>{el.currentTime=a;el.play().catch(()=>{});setTimeout(()=>el.pause(),(b-a)*1000)},{once:true})}catch(e){}
 }
 function playLever(){playBuf(lvBuf,'dzwignia.mp3',.9,.97+Math.random()*.06)}
 // dzwignia.mp3: otwarcie 0–0.2 s, zamknięcie od 0.24 s (+ łuska); przy obrocie każda część gra osobno
 function playLeverPart(open){
   if(muted)return;
-  if(lvBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.9;src.buffer=lvBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(actx.destination);if(open)src.start(0,0,.2);else src.start(0,.24);return}
+  if(lvBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.9;src.buffer=lvBuf;src.playbackRate.value=.97+Math.random()*.06;src.connect(g);g.connect(outG);if(open)src.start(0,0,.2);else src.start(0,.24);return}
   if(!open)playLever();
 }
 async function loadPickup(){
@@ -1081,7 +1102,7 @@ async function loadPickup(){
 // dźwięk podniesienia broni, lekko przyciszony
 function playPickup(){
   if(muted)return;
-  if(pickBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.6;src.buffer=pickBuf;src.connect(g);g.connect(actx.destination);src.start();return}
+  if(pickBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=.6;src.buffer=pickBuf;src.connect(g);g.connect(outG);src.start();return}
   try{const el=new Audio('btdb.mp3');el.volume=.6;el.play().catch(()=>{})}catch(e){}
 }
 async function loadLock(){
@@ -1089,7 +1110,7 @@ async function loadLock(){
 }
 function playLock(){
   if(muted)return true;
-  if(lockBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=1;src.buffer=lockBuf;src.connect(g);g.connect(actx.destination);src.start();return true}
+  if(lockBuf&&actx){const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=1;src.buffer=lockBuf;src.connect(g);g.connect(outG);src.start();return true}
   try{const el=new Audio('namierzenie.mp3');el.play().catch(()=>{});return true}catch(e){return false}
 }
 // odznaczenie celu: dźwięk namierzania odtworzony od tyłu (bufor odwrócony raz, przy pierwszym użyciu)
@@ -1099,7 +1120,7 @@ function playLockRev(){
   if(!lockBuf||!actx){playMark(false);return}
   if(!lockRev){lockRev=actx.createBuffer(lockBuf.numberOfChannels,lockBuf.length,lockBuf.sampleRate);
     for(let c=0;c<lockBuf.numberOfChannels;c++){const a=lockBuf.getChannelData(c),b=lockRev.getChannelData(c);for(let i=0,n=a.length;i<n;i++)b[i]=a[n-1-i]}}
-  const src=actx.createBufferSource();src.buffer=lockRev;src.connect(actx.destination);src.start();
+  const src=actx.createBufferSource();src.buffer=lockRev;src.connect(outG);src.start();
 }
 async function loadShots(){
   try{const ab=await (await fetch('strzaly.mp3')).arrayBuffer();shotBuf=await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){shotBuf=null}
@@ -1115,7 +1136,7 @@ function playShot(){
     const t=actx.currentTime,src=actx.createBufferSource(),g=actx.createGain();
     src.buffer=shotBuf;src.playbackRate.value=.96+Math.random()*.08;
     g.gain.setValueAtTime(.9,t);g.gain.setValueAtTime(.9,t+dur-.25);g.gain.linearRampToValueAtTime(0,t+dur);
-    src.connect(g);g.connect(actx.destination);src.start(t,a,dur);return true;
+    src.connect(g);g.connect(outG);src.start(t,a,dur);return true;
   }
   try{const el=new Audio('strzaly.mp3');el.volume=.9;el.addEventListener('loadedmetadata',()=>{el.currentTime=a;el.play().catch(()=>{});setTimeout(()=>el.pause(),dur*1000)},{once:true});return true}catch(e){return false}
 }
@@ -1132,7 +1153,7 @@ function playStep(run,soft){
   const t=actx.currentTime,src=actx.createBufferSource(),g=actx.createGain();
   src.buffer=stepBuf;src.playbackRate.value=(run?1.02:soft?.92:.97)+Math.random()*.06;
   g.gain.value=(run?.62:soft?.3:.5)*(.88+Math.random()*.12);
-  src.connect(g);g.connect(actx.destination);src.start(t,a,b-a);
+  src.connect(g);g.connect(outG);src.start(t,a,b-a);
 }
 function sfx(kind){
   if(kind==='fire'&&playShot())return;
@@ -1235,19 +1256,19 @@ function resize(){
 addEventListener('resize',resize);resize();
 
 // ---------- sterowanie ----------
-const keys={};let yaw=0,pitch=-.05,started=false,locked=false;
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyR'&&started){e.preventDefault();if(!e.repeat)resetWorld();return}keys[e.code]=true;if(started&&e.code==='KeyR'&&!e.repeat)reloadSpin();if(started&&e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)crouch=!crouch;if(started&&(e.code==='Digit1'||e.code==='Numpad1'))switchWeapon('plasma');if(started&&(e.code==='Digit2'||e.code==='Numpad2')&&pickup.taken)switchWeapon('win');if(e.code==='KeyM'){muted=!muted;if(bgEl)bgEl.muted=muted;if(bgGain)bgGain.gain.value=muted?0:.45;if(master)master.gain.value=muted?0:.5}});
+const keys={};let yaw=0,pitch=-.05,started=false,locked=false,paused=false,pauseDraw=false,pauseT=0;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyR'&&started){e.preventDefault();if(!e.repeat)resetWorld();return}if(paused&&e.code!=='KeyM')return;keys[e.code]=true;if(started&&e.code==='KeyR'&&!e.repeat)reloadSpin();if(started&&e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)crouch=!crouch;if(started&&(e.code==='Digit1'||e.code==='Numpad1'))switchWeapon('plasma');if(started&&(e.code==='Digit2'||e.code==='Numpad2')&&pickup.taken)switchWeapon('win');if(e.code==='KeyM'){muted=!muted;applyVol()}});
 glc.addEventListener('mousedown',e=>{if(locked&&e.button===0)fire()});
 // prawy przycisk (przytrzymany): luneta z namierzaniem najbliższego człowieka
 let rmb=false;if(document.fonts)document.fonts.load('20px "Modern Vision"').catch(()=>{});
-addEventListener('mousedown',e=>{if(e.button===2&&started){rmb=true;e.preventDefault()}});
+addEventListener('mousedown',e=>{if(e.button===2&&started&&!paused){rmb=true;e.preventDefault()}});
 addEventListener('mouseup',e=>{if(e.button===2){rmb=false;scopeSel=null;wheelAcc=0}});
 // środkowy przycisk w SEARCH MODE: stały znacznik (trójkąt) nad celem z lunety; ponowne kliknięcie na tym celu go zdejmuje
 const marks=new Set();
 function markOn(t){marks.add(t);t.m.traverse(o=>{if(o.isMesh)o.layers.enable(2)})}
 function markOff(t){marks.delete(t);t.m.traverse(o=>{if(o.isMesh)o.layers.disable(2)})}
 addEventListener('mousedown',e=>{
-  if(e.button!==1||!started)return;e.preventDefault();
+  if(e.button!==1||!started||paused)return;e.preventDefault();
   if(!rmb)return;const t=scopeSel||(aimed&&aimed.info.code==='HM'?aimed:null);if(!t)return;
   if(marks.has(t)){markOff(t);flashMsg('MARK REMOVED · '+t.id,1.2)}else{markOn(t);flashMsg('TARGET MARKED · '+t.id,1.2)}
   if(marks.has(t))playLock();else playLockRev(); // dodanie = dźwięk namierzenia, zdjęcie = ten sam od tyłu
@@ -1268,7 +1289,7 @@ addEventListener('keydown',e=>{if(isCtrl(e.code))ctrlHeld=true;
     if(!document.fullscreenElement)document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{if(navigator.keyboard&&navigator.keyboard.lock)navigator.keyboard.lock().catch(()=>{})}).catch(()=>{});
     else document.exitFullscreen&&document.exitFullscreen().catch(()=>{});}});
 addEventListener('keyup',e=>{if(isCtrl(e.code))ctrlHeld=false});
-addEventListener('keydown',e=>{if(e.code==='Space'&&started){e.preventDefault();if(!e.repeat&&jumpY===0&&jumpV===0)jumpV=4.4}});
+addEventListener('keydown',e=>{if(e.code==='Space'&&started){e.preventDefault();if(!paused&&!e.repeat&&jumpY===0&&jumpV===0)jumpV=4.4}});
 addEventListener('blur',()=>{ctrlHeld=false});
 // zabezpieczenie: Ctrl+W (zamknięcie karty) w trakcie gry pyta przed wyjściem
 addEventListener('beforeunload',e=>{if(started){e.preventDefault();e.returnValue=''}});
@@ -1276,9 +1297,20 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const tryLock=()=>{try{const p=glc.requestPointerLock&&glc.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
 $('start').addEventListener('click',()=>{if(!actx&&!bgEl)initAudio();else{if(actx&&actx.resume)actx.resume();if(bgEl&&bgEl.paused)bgEl.play().catch(()=>{})}started=true;$('start').classList.add('hidden');tryLock()});
 glc.addEventListener('click',()=>{if(started&&!locked)tryLock()});
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===glc});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===glc;if(!locked&&started)openPause()});
+// ---------- menu pauzy (Esc): gra stoi (bez update), muzyka gra dalej, żeby było słychać suwak głośności ----------
+function openPause(){if(!started||paused)return;paused=true;pauseT=performance.now();rmb=false;scopeSel=null;ctrlHeld=false;for(const k in keys)keys[k]=false;
+  $('pause').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
+function closePause(lock){if(!paused)return;paused=false;$('pause').classList.add('hidden');clock.getDelta();if(lock)tryLock()}
+{const sl=$('pVol'),sv=$('pVolV');sl.value=Math.round(masterVol*100);sv.textContent=sl.value+'%';
+  sl.addEventListener('input',()=>{masterVol=sl.value/100;sv.textContent=sl.value+'%';applyVol();try{localStorage.setItem('okoVol',String(masterVol))}catch(e){}});}
+$('pResume').addEventListener('click',()=>closePause(true));
+$('pRestart').addEventListener('click',()=>{resetWorld();closePause(true)});
+// Esc: w pełnym ekranie z blokadą klawiatury (F) i w trybie przeciągania dociera do strony; zwykle przeglądarka zdejmuje blokadę myszy i pauzę otwiera pointerlockchange
+addEventListener('keydown',e=>{if(e.code!=='Escape'||!started||e.repeat)return;e.preventDefault();if(!paused)openPause();else if(performance.now()-pauseT>350)closePause(true)});
+addEventListener('resize',()=>{pauseDraw=true});
 addEventListener('mousemove',e=>{
-  if(!started)return;
+  if(!started||paused)return;
   if(locked||(e.buttons&1)){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;swayX=Math.max(-1,Math.min(1,swayX+e.movementX*.004));swayY=Math.max(-1,Math.min(1,swayY+e.movementY*.004));pitch=Math.max(-1.45,Math.min(1.45,pitch))}
 });
 
@@ -1597,9 +1629,11 @@ function drawHUD(dt,time){
 }
 
 function loop(){
-  const dt=Math.min(clock.getDelta(),.1),time=clock.elapsedTime;
+  if(paused&&!pauseDraw){requestAnimationFrame(loop);return}
+  pauseDraw=false;
+  const dt=paused?0:Math.min(clock.getDelta(),.1),time=clock.elapsedTime;
   frames++;fpsT+=dt;if(fpsT>.5){fps=frames/fpsT;frames=0;fpsT=0}
-  update(dt,time);
+  if(!paused)update(dt,time);
   drawHUD(dt,time);
   renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rt);renderer.render(scene,cam);
   renderer.autoClear=false;renderer.clearDepth();renderer.render(fpScene,fpCam);renderer.autoClear=true;
