@@ -31,7 +31,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
     <h1>MACHINE EYE</h1>
     <p>Prototype: infrared view and outline target acquisition</p>
     <div class="go">CLICK TO START</div>
-    <div class="keys">WASD move · mouse look · Shift run · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
+    <div class="keys">WASD move · mouse look · Shift run · Ctrl (tap) or C crouch · left button fire (head = 1 shot) · hold right button: scope tracks the nearest human (mouse wheel switches target) · M mute · Ctrl+R reset map · Esc pause<br>Walk into the floating shotgun to take it · 1 / 2 switch weapon · R spin-reload the shotgun · middle button in SEARCH MODE marks the target<br>Aim the centre of the screen at an object and the system traces its shape<br>If the mouse is not captured: drag with the button held down<br><span style="font-size:11px;opacity:.7">Models (CC BY 4.0, Sketchfab): "Skynet's Plasma Rifle" by Harri Jokinen, "Terminator Arm (T-800 Model)" by DMC_RELAX · Model (Sketchfab Standard): "Winchester Model 1887/1901" by FamousUnityHubSoldier · Font: Modern Vision © V. Sarela 2011 (CC BY-NC-ND 3.0)</span></div>
   </div>
 </div>
 <canvas id="gl"></canvas>
@@ -1054,13 +1054,13 @@ let stepBuf=null,stepBag=[],lastStep=-1;
 async function loadSteps(){
   try{const ab=await (await fetch('kroki.mp3')).arrayBuffer();stepBuf=await new Promise((ok,no)=>actx.decodeAudioData(ab,ok,no))}catch(e){stepBuf=null}
 }
-function playStep(run){
+function playStep(run,soft){
   if(muted||!stepBuf||!actx)return;
   if(!stepBag.length){stepBag=STEPS.map((_,i)=>i).sort(()=>Math.random()-.5);if(stepBag[0]===lastStep)stepBag.push(stepBag.shift())}
   const [a,b]=STEPS[lastStep=stepBag.shift()];
   const t=actx.currentTime,src=actx.createBufferSource(),g=actx.createGain();
-  src.buffer=stepBuf;src.playbackRate.value=(run?1.02:.97)+Math.random()*.06;
-  g.gain.value=(run?.62:.5)*(.88+Math.random()*.12);
+  src.buffer=stepBuf;src.playbackRate.value=(run?1.02:soft?.92:.97)+Math.random()*.06;
+  g.gain.value=(run?.62:soft?.3:.5)*(.88+Math.random()*.12);
   src.connect(g);g.connect(actx.destination);src.start(t,a,b-a);
 }
 function sfx(kind){
@@ -1165,7 +1165,7 @@ addEventListener('resize',resize);resize();
 
 // ---------- sterowanie ----------
 const keys={};let yaw=0,pitch=-.05,started=false,locked=false;
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyR'&&started){e.preventDefault();if(!e.repeat)resetWorld();return}keys[e.code]=true;if(started&&e.code==='KeyR'&&!e.repeat)reloadSpin();if(started&&(e.code==='Digit1'||e.code==='Numpad1'))switchWeapon('plasma');if(started&&(e.code==='Digit2'||e.code==='Numpad2')&&pickup.taken)switchWeapon('win');if(e.code==='KeyM'){muted=!muted;if(bgEl)bgEl.muted=muted;if(bgGain)bgGain.gain.value=muted?0:.45;if(master)master.gain.value=muted?0:.5}});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyR'&&started){e.preventDefault();if(!e.repeat)resetWorld();return}keys[e.code]=true;if(started&&e.code==='KeyR'&&!e.repeat)reloadSpin();if(started&&e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)crouch=!crouch;if(started&&(e.code==='Digit1'||e.code==='Numpad1'))switchWeapon('plasma');if(started&&(e.code==='Digit2'||e.code==='Numpad2')&&pickup.taken)switchWeapon('win');if(e.code==='KeyM'){muted=!muted;if(bgEl)bgEl.muted=muted;if(bgGain)bgGain.gain.value=muted?0:.45;if(master)master.gain.value=muted?0:.5}});
 glc.addEventListener('mousedown',e=>{if(locked&&e.button===0)fire()});
 // prawy przycisk (przytrzymany): luneta z namierzaniem najbliższego człowieka
 let rmb=false;if(document.fonts)document.fonts.load('20px "Modern Vision"').catch(()=>{});
@@ -1187,6 +1187,13 @@ addEventListener('wheel',e=>{if(!rmb||!started)return;e.preventDefault();wheelAc
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{rmb=false;scopeSel=null});
 addEventListener('keyup',e=>keys[e.code]=false);
+// kucanie: Ctrl stuknięty sam (bez innego klawisza w trakcie) przełącza przykuc, więc Ctrl+R dalej tylko resetuje mapę; C działa tak samo
+let ctrlHeld=false,ctrlOther=false;
+addEventListener('keydown',e=>{if(e.code==='ControlLeft'||e.code==='ControlRight'){if(!e.repeat){ctrlHeld=true;ctrlOther=false}}else if(ctrlHeld)ctrlOther=true});
+addEventListener('keyup',e=>{if((e.code==='ControlLeft'||e.code==='ControlRight')&&ctrlHeld){ctrlHeld=false;if(!ctrlOther&&started)crouch=!crouch}});
+addEventListener('mousedown',()=>{if(ctrlHeld)ctrlOther=true});
+// zabezpieczenie: Ctrl+W (zamknięcie karty) w trakcie gry pyta przed wyjściem
+addEventListener('beforeunload',e=>{if(started){e.preventDefault();e.returnValue=''}});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const tryLock=()=>{try{const p=glc.requestPointerLock&&glc.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
 $('start').addEventListener('click',()=>{if(!actx&&!bgEl)initAudio();else{if(actx&&actx.resume)actx.resume();if(bgEl&&bgEl.paused)bgEl.play().catch(()=>{})}started=true;$('start').classList.add('hidden');tryLock()});
@@ -1215,7 +1222,7 @@ function profile(t){
 }
 
 // ---------- pętla ----------
-const clock=new THREE.Clock();let stepIdx=0,bob=0,dist=0,frames=0,fps=60,fpsT=0,aimed=null,flashT=0;
+const clock=new THREE.Clock();let crouch=false,crouchK=0,stepIdx=0,bob=0,dist=0,frames=0,fps=60,fpsT=0,aimed=null,flashT=0;
 const fwd=new THREE.Vector3(),right=new THREE.Vector3(),tmp=new THREE.Vector3(),ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 const corners=[...Array(8)].map(()=>new THREE.Vector3());
 const AIM=[[0,0],[.018,0],[-.018,0],[0,.025],[0,-.025]];
@@ -1226,12 +1233,16 @@ function update(dt,time){
   let mx=0,mz=0;
   if(keys.KeyW||keys.ArrowUp)mz+=1;if(keys.KeyS||keys.ArrowDown)mz-=1;
   if(keys.KeyD||keys.ArrowRight)mx+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;
-  const sp=(keys.ShiftLeft||keys.ShiftRight)?9:3;
+  const shift=keys.ShiftLeft||keys.ShiftRight;
+  // kucanie (C): oczy 1.05 m zamiast 1.75, chód 1.5 m/s, cichsze i rzadsze kroki; bieg (Shift w ruchu) wstaje
+  if(crouch&&shift&&(mx||mz))crouch=false;
+  crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*10);
+  const sp=crouch?1.5:shift?9:3;
   const moving=started&&(mx||mz);
-  if(moving){const n=Math.hypot(mx,mz);cam.position.addScaledVector(fwd,mz/n*sp*dt).addScaledVector(right,mx/n*sp*dt);bob+=dt*(sp>5?7.5:5.7);dist+=sp*dt}
+  if(moving){const n=Math.hypot(mx,mz);cam.position.addScaledVector(fwd,mz/n*sp*dt).addScaledVector(right,mx/n*sp*dt);bob+=dt*(sp>5?7.5:crouch?4.2:5.7);dist+=sp*dt}
   // krok przy każdym dołku kołysania kamery
-  {const si=Math.floor(bob/Math.PI);if(moving&&si!==stepIdx)playStep(sp>5);stepIdx=si}
-  cam.position.y=1.75+(moving?Math.sin(bob)*.045:0);
+  {const si=Math.floor(bob/Math.PI);if(moving&&si!==stepIdx)playStep(sp>5,crouch);stepIdx=si}
+  cam.position.y=1.75-crouchK*.7+(moving?Math.sin(bob)*(crouch?.03:.045):0);
   // kołysanie broni
   const k=Math.exp(-dt*7);swayX*=k;swayY*=k;recoil*=Math.exp(-dt*12);muzzle*=Math.exp(-dt*18);
   const bb=moving?1:0,br=Math.sin(time*1.3)*.004;
@@ -1249,7 +1260,7 @@ function update(dt,time){
       if(spinSnd<2&&u>=.7){spinSnd=2;playLeverPart(false)}
       if(spinT>=SPIN_D)stopSpin();}
   }
-  gun.position.set(GB.x-swayX*.025+Math.sin(bob*.5)*.012*bb,GB.y+swayY*.02-Math.abs(Math.cos(bob*.5))*.01*bb+br-swapK*.32-cyc*.02,GB.z+recoil*.07);
+  gun.position.set(GB.x-swayX*.025+Math.sin(bob*.5)*.012*bb,GB.y+swayY*.02-Math.abs(Math.cos(bob*.5))*.01*bb+br-swapK*.32-cyc*.02-crouchK*.02,GB.z+recoil*.07);
   gun.rotation.set(-.03+recoil*.12+swayY*.03,.15+swayX*.05,-swayX*.04);
   const tip=gun.userData.tip;tip.scale.setScalar(1+muzzle*3+Math.sin(time*9)*.08);tip.visible=weapon!=='win';
   sgFlash.visible=weapon==='win'&&muzzle>.18;if(sgFlash.visible)sgFlash.scale.setScalar(.5+muzzle*.7);
@@ -1492,6 +1503,7 @@ function drawHUD(dt,time){
   hx.textAlign='left';
   txt(`POS ${cam.position.x.toFixed(1)} / ${(-cam.position.z).toFixed(1)}`,L,H-fs-18);
   txt(`DIST ${dist.toFixed(0)} M`,L,H-fs-18-lh);
+  if(crouchK>.5)txt('STANCE: CROUCH',L,H-fs-18-lh*2);
 
   // celownik
   hx.globalAlpha=.75;hx.lineWidth=1;hx.beginPath();
