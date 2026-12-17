@@ -1084,14 +1084,15 @@ function sfx(kind){
 const rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const mrt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const mBlack=new THREE.MeshBasicMaterial({color:0x000000,fog:false});
-const mWhite=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
+const mWhite=new THREE.MeshBasicMaterial({color:0xff0000,fog:false,blending:THREE.AdditiveBlending});
+const mMarkM=new THREE.MeshBasicMaterial({color:0x00ff00,fog:false,blending:THREE.AdditiveBlending});
 const pScene=new THREE.Scene(),pCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const pMat=new THREE.ShaderMaterial({
   uniforms:{t:{value:rt.texture},mk:{value:mrt.texture},time:{value:0},res:{value:new THREE.Vector2(1,1)},
-    ctr:{value:new THREE.Vector2(.5,.5)},prog:{value:0},has:{value:0},flash:{value:0},pr:{value:1},scp:{value:new THREE.Vector3(0,0,0)}},
+    ctr:{value:new THREE.Vector2(.5,.5)},prog:{value:0},has:{value:0},hasM:{value:0},flash:{value:0},pr:{value:1},scp:{value:new THREE.Vector3(0,0,0)}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`
-  uniform sampler2D t,mk;uniform float time,prog,has,flash,pr;uniform vec2 res,ctr;uniform vec3 scp;varying vec2 v;
+  uniform sampler2D t,mk;uniform float time,prog,has,hasM,flash,pr;uniform vec2 res,ctr;uniform vec3 scp;varying vec2 v;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec2 uv=v;
@@ -1114,6 +1115,18 @@ const pMat=new THREE.ShaderMaterial({
       vec3 lens=q<.5?mix(vec3(.22,.32,.46),vec3(.60,.55,.66),q*2.):mix(vec3(.60,.55,.66),vec3(.78,.58,.68),q*2.-1.);
       lens*=.975+.025*sin(v.y*res.y*1.4+time*5.);
       c=mix(c,lens,inn*.93);
+    }
+    // stały obrys zaznaczonych celów (kanał G maski): pełna biała linia, bez kreskowania
+    if(hasM>.5){
+      vec2 px=pr*1.6/res;
+      float g0=texture2D(mk,v).g,gx=0.,gx2=0.;
+      for(int i=0;i<12;i++){
+        float a=float(i)*.5236;vec2 dir=vec2(cos(a),sin(a));
+        gx=max(gx,texture2D(mk,v+dir*px).g);
+        gx2=max(gx2,texture2D(mk,v+dir*px*2.6).g);
+      }
+      float ga=max(clamp(gx-g0,0.,1.),clamp(gx2-g0,0.,1.)*.35);
+      c=mix(c,vec3(1.,.97,.95),ga);
     }
     // obrys celu po kształcie
     if(has>.5){
@@ -1159,10 +1172,12 @@ addEventListener('mousedown',e=>{if(e.button===2&&started){rmb=true;e.preventDef
 addEventListener('mouseup',e=>{if(e.button===2){rmb=false;scopeSel=null;wheelAcc=0}});
 // środkowy przycisk w SEARCH MODE: stały znacznik (trójkąt) nad celem z lunety; ponowne kliknięcie na tym celu go zdejmuje
 const marks=new Set();
+function markOn(t){marks.add(t);t.m.traverse(o=>{if(o.isMesh)o.layers.enable(2)})}
+function markOff(t){marks.delete(t);t.m.traverse(o=>{if(o.isMesh)o.layers.disable(2)})}
 addEventListener('mousedown',e=>{
   if(e.button!==1||!started)return;e.preventDefault();
   if(!rmb)return;const t=scopeSel||(aimed&&aimed.info.code==='HM'?aimed:null);if(!t)return;
-  if(marks.has(t)){marks.delete(t);flashMsg('MARK REMOVED · '+t.id,1.2)}else{marks.add(t);flashMsg('TARGET MARKED · '+t.id,1.2)}
+  if(marks.has(t)){markOff(t);flashMsg('MARK REMOVED · '+t.id,1.2)}else{markOn(t);flashMsg('TARGET MARKED · '+t.id,1.2)}
   if(marks.has(t))playLock();else playLockRev(); // dodanie = dźwięk namierzenia, zdjęcie = ten sam od tyłu
 });
 addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
@@ -1389,7 +1404,7 @@ function drawMarks(W,H){
   if(!marks.size)return;
   hx.save();hx.fillStyle='#f4fcff';hx.shadowColor='rgba(150,235,255,.85)';hx.shadowBlur=6;
   for(const t of marks){
-    if(t.dead||!targets.includes(t)){marks.delete(t);continue} // martwy cel traci znacznik
+    if(t.dead||!targets.includes(t)){markOff(t);continue} // martwy cel traci znacznik i obrys
     t.m.updateMatrixWorld();mkP.set(0,1.76,0).applyMatrix4(t.m.matrixWorld);
     mkP.y+=.32;mkP.project(cam);if(mkP.z>1)continue;
     const x=(mkP.x*.5+.5)*W,y=(-mkP.y*.5+.5)*H,s=Math.max(6,Math.min(11,W/140));
@@ -1492,13 +1507,15 @@ function loop(){
   drawHUD(dt,time);
   renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rt);renderer.render(scene,cam);
   renderer.autoClear=false;renderer.clearDepth();renderer.render(fpScene,fpCam);renderer.autoClear=true;
-  if(pMat.uniforms.has.value>.5){
-    // maska: wszystko czarne (z głębią), potem namierzany obiekt na biało
+  pMat.uniforms.hasM.value=marks.size?1:0;
+  if(pMat.uniforms.has.value>.5||marks.size){
+    // maska: wszystko czarne (z głębią), potem namierzany obiekt w kanale R (warstwa 1) i zaznaczone w kanale G (warstwa 2)
     const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;
     renderer.setRenderTarget(mrt);renderer.setClearColor(0x000000,1);renderer.clear();
     scene.overrideMaterial=mBlack;renderer.render(scene,cam);
     renderer.autoClear=false;scene.overrideMaterial=mWhite;cam.layers.set(1);
     renderer.render(scene,cam);
+    if(marks.size){scene.overrideMaterial=mMarkM;cam.layers.set(2);renderer.render(scene,cam)}
     renderer.clearDepth();cam.layers.set(0);fpScene.overrideMaterial=mBlack;renderer.render(fpScene,fpCam);fpScene.overrideMaterial=null;
     renderer.autoClear=true;scene.overrideMaterial=null;scene.background=bg;scene.fog=fog;
   }
